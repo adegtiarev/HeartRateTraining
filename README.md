@@ -6,13 +6,11 @@ Initial development is complete. Feedback from rides guides bug fixes and improv
 
 ## Workout preview
 
-This simulated 48-minute ride includes a warm-up, four intervals and a cool-down. The first entry in History opens the results shown here. The ride averaged 135 BPM and peaked at 167 BPM.
+| Workout in progress | Workout history | Workout results |
+| :---: | :---: | :---: |
+| [![Home showing 141 BPM in zone 3 during recording](docs/screenshots/home.png)](docs/screenshots/home.png) | [![History with the 48-minute interval ride at the top](docs/screenshots/workout-history.png)](docs/screenshots/workout-history.png) | [![Four intervals on the heart rate chart and time in all five zones](docs/screenshots/workout-results.png)](docs/screenshots/workout-results.png) |
 
-<p align="center">
-  <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="248" alt="Home showing 141 BPM in zone 3 at 27:18, with Keep screen on selected"></a> &nbsp;
-  <a href="docs/screenshots/workout-history.png"><img src="docs/screenshots/workout-history.png" width="248" alt="History listing five rides, with the 48-minute interval ride at the top"></a> &nbsp;
-  <a href="docs/screenshots/workout-results.png"><img src="docs/screenshots/workout-results.png" width="248" alt="Workout results showing four peaks on the heart rate chart and time spent in all five zones"></a>
-</p>
+This simulated 48-minute ride includes a warm-up, four intervals and a cool-down. The first entry in History opens the results shown here. The ride averaged 135 BPM and peaked at 167 BPM.
 
 ## Try live heart rate
 
