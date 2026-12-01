@@ -2,10 +2,11 @@ package arg.adegtiarev.heartratetraining.overlay
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
-import android.graphics.Typeface
+import android.graphics.Region
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.util.TypedValue
@@ -25,6 +26,7 @@ import arg.adegtiarev.heartratetraining.ui.pulseDescription
 import arg.adegtiarev.heartratetraining.ui.pulseNumber
 import arg.adegtiarev.heartratetraining.workout.WorkoutReading
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 internal class PulseWindowText(context: Context) : TextView(context) {
@@ -52,18 +54,18 @@ internal class PulseWindowText(context: Context) : TextView(context) {
         }
     }
     private val gestures = OverlayGestures(this)
-    private val surface = GradientDrawable()
+    private val surface = GradientDrawable().apply { shape = GradientDrawable.OVAL }
     private val usable = Rect()
     private val lastBounds = Rect()
-    private val digitBounds = Rect()
     private val margin get() = dp(8f)
+    private val rimWidth get() = dp(2f * placement.scale).coerceAtLeast(1)
     private val horizontal get() = OverlayTravel(usable.width(), params.width, margin)
     private val vertical get() = OverlayTravel(usable.height(), params.height, margin)
 
     init {
         id = R.id.overlay_pulse
         gravity = Gravity.CENTER
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = resources.getFont(R.font.ibm_plex_mono_bold)
         includeFontPadding = false
         setSingleLine()
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -100,7 +102,6 @@ internal class PulseWindowText(context: Context) : TextView(context) {
     }
 
     private fun render() {
-        updateColors()
         text = labels.pulseNumber(reading.bpm)
         updateDescription()
         sizeToContent()
@@ -114,8 +115,10 @@ internal class PulseWindowText(context: Context) : TextView(context) {
             base == Color.White -> Color.Black
             else -> Color.White
         }
+        val ink = contrastingText(color)
         surface.setColor(color.toArgb())
-        setTextColor(contrastingText(color).toArgb())
+        surface.setStroke(rimWidth, ink.copy(alpha = .25f).toArgb())
+        setTextColor(ink.toArgb())
     }
 
     private fun updateDescription() {
@@ -147,26 +150,20 @@ internal class PulseWindowText(context: Context) : TextView(context) {
 
     private fun sizeToContent() {
         val scale = placement.scale
-        val maxWidth = (usable.width() - 2 * margin).coerceAtLeast(1)
-        val maxHeight = (usable.height() - 2 * margin).coerceAtLeast(1)
-        val padX = dp(16f * scale).coerceAtMost(maxWidth / 4)
-        val padY = dp(4.5f * scale).coerceAtMost(maxHeight / 4)
-        setPadding(padX, padY, padX, padY)
+        val maxDiameter = (minOf(usable.width(), usable.height()) - 2 * margin).coerceAtLeast(1)
         val base = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 30f, resources.displayMetrics) * scale
         setTextSize(TypedValue.COMPLEX_UNIT_PX, base)
-        // Reserve three digits so a dropout or a change from 99 to 100 leaves the badge in place.
-        val textWidth = maxOf(paint.measureText("888"), paint.measureText(text.toString()))
-        val textHeight = paint.descent() - paint.ascent()
-        val fit = minOf(1f, (maxWidth - 2 * padX) / textWidth, (maxHeight - 2 * padY) / textHeight)
-        if (fit < 1f) setTextSize(TypedValue.COMPLEX_UNIT_PX, base * fit)
-        params.width = maxOf(dp(48f), dp(64 * scale), ceil(textWidth * fit).toInt() + 2 * padX).coerceAtMost(maxWidth)
-        // At large font sizes the line itself supplies part of the visible space around the digits.
-        paint.getTextBounds("8", 0, 1, digitBounds)
-        val lineHeight = textHeight * fit
-        val extraSpace = (lineHeight - digitBounds.height()) / 2
-        val paddedHeight = ceil(lineHeight + extraSpace).toInt() + 2 * padY
-        params.height = maxOf(dp(48f), dp(60f * scale), paddedHeight).coerceAtMost(maxHeight)
-        surface.cornerRadius = dp(8 * scale).toFloat()
+        // Size the dial for three digits so changing readings never moves its center or edges.
+        val threeDigits = ceil(paint.measureText("888")).toInt()
+        val diameter = maxOf(dp(48f), threeDigits + 2 * dp(16f * scale)).coerceAtMost(maxDiameter)
+        params.width = diameter
+        params.height = diameter
+
+        // A centered text rectangle fits inside the rim when its diagonal fits the inner diameter.
+        val diagonal = hypot(paint.measureText(text.toString()), paint.descent() - paint.ascent())
+        val innerDiameter = (diameter - 2 * rimWidth).coerceAtLeast(1)
+        if (diagonal > innerDiameter) setTextSize(TypedValue.COMPLEX_UNIT_PX, base * innerDiameter / diagonal)
+        updateColors()
     }
 
     fun resize(scale: Float) {
@@ -213,6 +210,15 @@ internal class PulseWindowText(context: Context) : TextView(context) {
         return true
     }
     override fun performClick() = super.performClick()
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (Build.VERSION.SDK_INT >= 33) {
+            val circle = Path().apply { addOval(0f, 0f, w.toFloat(), h.toFloat(), Path.Direction.CW) }
+            val region = Region().apply { setPath(circle, Region(0, 0, w, h)) }
+            rootSurfaceControl?.setTouchableRegion(region)
+        }
+    }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         // On API 29 the visible display frame becomes available only after attachment.

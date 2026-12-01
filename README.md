@@ -36,7 +36,7 @@ In portrait, the History card shows the two measurements below the start date an
 
 ## See your pulse over a map
 
-Start a workout on Home and tap **Show overlay**. The first time, tap **Open settings** and allow the app to display over other apps. If Android shows a list, select Heart Rate Training. Return to Home, then open your navigator. The window shows live BPM on the current zone's color. TalkBack can read the BPM and zone together.
+Start a workout on Home and tap **Show overlay**. The first time, tap **Open settings** and allow the app to display over other apps. If Android shows a list, select Heart Rate Training. Return to Home, then open your navigator. The circular dial shows live BPM in the same bold digits as Home. A thin rim frames the current zone's color. TalkBack can read the BPM and zone together. [See the dial over Google Maps](docs/screenshots/workout-overlay.png)
 
 The window first opens in the upper-right corner with large digits. Drag it with one finger to leave your map controls clear. Start with two fingertips on the window and spread them to enlarge the window and digits, or pinch them together to make both smaller. The app remembers the position and size when you hide the window, start another workout or restart the app. Rotating the phone keeps the window in the same relative part of the screen.
 

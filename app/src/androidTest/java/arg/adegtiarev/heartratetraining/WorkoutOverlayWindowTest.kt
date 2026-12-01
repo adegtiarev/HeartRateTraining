@@ -160,9 +160,9 @@ class WorkoutOverlayWindowTest {
             val bitmap = automation.takeScreenshot() ?: return@waitFor false
             try {
                 if (bounds.isEmpty || !Rect(0, 0, bitmap.width, bitmap.height).contains(bounds)) return@waitFor false
-                val painted = bitmap.getPixel(bounds.left + 3, bounds.centerY()) == background &&
-                    (bounds.top until bounds.bottom).any { y ->
-                        (bounds.left until bounds.right).any { x -> bitmap.getPixel(x, y) == ink }
+                val painted = bitmap.getPixel(bounds.centerX(), bounds.top + bounds.height() / 8) == background &&
+                    (bounds.left + bounds.width() / 10 until bounds.right - bounds.width() / 10).any { x ->
+                        bitmap.getPixel(x, bounds.centerY()) == ink
                     }
                 if (painted && capture && args.getString("captureOverlay") == "true") {
                     File(app.cacheDir, "synthetic-map-overlay.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -177,10 +177,7 @@ class WorkoutOverlayWindowTest {
         mode("allow")
         start()
         click(R.string.overlay_show)
-        if (args.getString("openMaps") == "true") {
-            shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.google.android.apps.maps")
-            waitFor("Maps in front") { automation.rootInActiveWindow?.packageName == "com.google.android.apps.maps" }
-        } else openSurface(false)
+        openNavigator()
         val green = Color.rgb(0x00, 0x66, 0x33)
         keepPulse(125)
         battery(10)
@@ -204,6 +201,22 @@ class WorkoutOverlayWindowTest {
         shell("am start -W --activity-clear-task --activity-no-animation -n $testPkg/${OverlayTestSurface::class.java.name} --ez suppress $suppress")
         waitFor("external test window") { automation.rootInActiveWindow?.packageName == testPkg }
         automation.waitForIdle(250, 5_000)
+    }
+
+    private fun openNavigator() {
+        if (args.getString("openMaps") != "true") {
+            openSurface(false)
+            return
+        }
+        val intent = if (args.getString("captureOverlay") == "true") {
+            // Use a public cycling route in Golden Gate Park for screenshots.
+            val route = "https://www.google.com/maps/dir/?api=1&origin=37.7715,-122.4603" +
+                "&destination=37.7675,-122.5104&travelmode=bicycling"
+            "-a android.intent.action.VIEW -d $route"
+        } else "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER"
+        shell("am start -W --activity-no-animation $intent -p com.google.android.apps.maps")
+        waitFor("Maps in front") { automation.rootInActiveWindow?.packageName == "com.google.android.apps.maps" }
+        automation.waitForIdle(750, 5_000)
     }
 
     @Test fun keepScreenOnFollowsTheCheckboxAcrossHomeAndOverlay() {
@@ -287,10 +300,9 @@ class WorkoutOverlayWindowTest {
         val bitmap = checkNotNull(automation.takeScreenshot())
         return try {
             val ink = Rect()
-            // Exclude pixels of the underlying map visible through the rounded corners.
-            val inset = minOf(badge.width(), badge.height()) / 12
-            for (y in badge.top + inset until badge.bottom - inset) {
-                for (x in badge.left + inset until badge.right - inset) {
+            // This band contains the digits and stays inside the circular rim.
+            for (y in badge.top + badge.height() / 4 until badge.bottom - badge.height() / 4) {
+                for (x in badge.left + badge.width() / 10 until badge.right - badge.width() / 10) {
                     if (bitmap.getPixel(x, y) == Color.WHITE) ink.union(x, y, x + 1, y + 1)
                 }
             }
@@ -303,10 +315,7 @@ class WorkoutOverlayWindowTest {
         start()
         val firstRide = rideId
         click(R.string.overlay_show)
-        if (args.getString("openMaps") == "true") {
-            shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.google.android.apps.maps")
-            waitFor("Maps in front") { automation.rootInActiveWindow?.packageName == "com.google.android.apps.maps" }
-        } else openSurface(false)
+        openNavigator()
         val screen = displayBounds()
         keepPulse(126)
         checkPixels(126, 3, Color.BLACK, Color.WHITE)
@@ -336,6 +345,7 @@ class WorkoutOverlayWindowTest {
         val resized = awaitBounds("pinch enlarged the window around its midpoint") {
             abs(it.width() - moved.width() * 0.75f) <= 4 && atTarget(it)
         }
+        assertEquals(resized.width(), resized.height())
         assertTrue("Digits grew with the window", digitBounds(resized).height() in (smallInk + 1) until originalInk.height())
         val saved = resized
         val preferences = OverlayPlacementStore(app).read()
@@ -356,6 +366,7 @@ class WorkoutOverlayWindowTest {
             waitFor("rotated display") { (displayBounds().width() > displayBounds().height()) != (screen.width() > screen.height()) }
             pulse(126)
             val rotated = expectReading(126, 3)
+            assertEquals(rotated.width(), rotated.height())
             val landscape = displayBounds()
             assertTrue(landscape.contains(rotated))
             assertTrue(abs(rotated.exactCenterX() / landscape.width() - saved.exactCenterX() / screen.width()) < 0.14f)
@@ -401,14 +412,15 @@ class WorkoutOverlayWindowTest {
         expectReading(null)
         runBlocking { app.zones.save(fixtureZones()) }
         val maps = args.getString("openMaps") == "true"
-        if (maps) {
-            shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.google.android.apps.maps")
-            waitFor("Maps in front") { automation.rootInActiveWindow?.packageName == "com.google.android.apps.maps" }
-        } else openSurface(false)
+        openNavigator()
+        if (maps && args.getString("captureOverlay") == "true") {
+            val badge = expectReading(null)
+            drag(badge, badge.centerX(), displayBounds().height() / 3)
+        }
         pulse(125)
-        expectReading(125, 2)
+        checkPixels(125, 2, Color.rgb(0x00, 0x66, 0x33), Color.WHITE, capture = maps)
         pulse(126)
-        checkPixels(126, 3, Color.BLACK, Color.WHITE, capture = maps)
+        checkPixels(126, 3, Color.BLACK, Color.WHITE)
         expectReading(null)
         pulse(144)
         checkPixels(144, 4, Color.WHITE, Color.BLACK)
@@ -526,12 +538,36 @@ class WorkoutOverlayWindowTest {
         assertNull(app.recorder.state.value.ride!!.zones)
         click(R.string.overlay_show)
         runBlocking { app.zones.save(zones) }
+        openSurface(false)
         pulse(98)
         checkPixels(98, null, Color.BLACK, Color.WHITE)
         val twoDigits = expectReading(98)
+        assertEquals(twoDigits.width(), twoDigits.height())
+        val bitmap = checkNotNull(automation.takeScreenshot())
+        try {
+            val inset = twoDigits.width() / 10
+            for (y in listOf(twoDigits.top + inset, twoDigits.bottom - inset)) {
+                val backdrop = bitmap.getPixel(twoDigits.right, y)
+                assertNotEquals(Color.BLACK, backdrop)
+                assertEquals(backdrop, bitmap.getPixel(twoDigits.left + inset, y))
+                assertEquals(backdrop, bitmap.getPixel(twoDigits.right - inset, y))
+            }
+        } finally { bitmap.recycle() }
+        if (Build.VERSION.SDK_INT >= 33) {
+            val x = twoDigits.left + twoDigits.width() / 10
+            val y = twoDigits.top + twoDigits.height() / 10
+            shell("input swipe $x $y ${twoDigits.centerX()} ${twoDigits.centerY()} 250")
+            assertEquals(twoDigits, awaitBounds("swipe from outside the dial") { true })
+        }
         pulse(126)
         checkPixels(126, null, Color.BLACK, Color.WHITE)
         assertEquals(twoDigits, expectReading(126))
+        pulse(65_535)
+        checkPixels(65_535, null, Color.BLACK, Color.WHITE)
+        assertEquals(twoDigits, expectReading(65_535))
+        send(HeartRateMeasurement.ContactLost)
+        assertEquals(twoDigits, expectReading(null))
+        returnToWorkout()
         compose.activityRule.scenario.recreate()
         pulse(172)
         expectReading(172)
