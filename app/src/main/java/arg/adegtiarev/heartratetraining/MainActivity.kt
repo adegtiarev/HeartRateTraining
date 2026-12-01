@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
     private var explainNotifications by mutableStateOf(false)
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startRecordingService() }
     private val model by viewModels<HomeViewModel> {
-        viewModelFactory { initializer { HomeViewModel(sensors, zones) } }
+        viewModelFactory { initializer { HomeViewModel(sensors, zones, app.displaySettings) } }
     }
     private var openPermissionSettings by mutableStateOf(false)
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {

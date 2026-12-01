@@ -65,6 +65,7 @@ class ZoneScreensTest {
 
     private fun launch(language: String, fontScale: Float = 1.4f) {
         val activity = compose.activity
+        val displaySettings = (activity.application as HeartRateApplication).displaySettings
         database = Room.inMemoryDatabaseBuilder(activity, WorkoutDatabase::class.java).build()
         val library = WorkoutLibrary(database.workouts())
         val recorder = WorkoutRecorder(database.workouts(), sensors, scope, { now }, { now })
@@ -85,7 +86,7 @@ class ZoneScreensTest {
                 LocalDensity provides Density(LocalDensity.current.density, fontScale),
             ) {
                 HeartRateTrainingTheme {
-                    val home = viewModel { HomeViewModel(sensors, zones) }
+                    val home = viewModel { HomeViewModel(sensors, zones, displaySettings) }
                     val workouts = viewModel { WorkoutViewModel(recorder, WorkoutOverlay(recorder.state)) { now } }
                     HeartRateScreens(home, zones, false, false, {}, {}, {}, {}, workouts, library, {}, {}, {})
                 }

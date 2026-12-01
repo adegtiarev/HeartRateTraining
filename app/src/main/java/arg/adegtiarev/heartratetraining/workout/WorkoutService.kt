@@ -44,7 +44,7 @@ class WorkoutService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             if (!app.recorder.startInService(::end)) end()
             else if (watch == null) {
-                overlayWindow = WorkoutOverlayWindow(this, app.overlay, app.sensors, scope)
+                overlayWindow = WorkoutOverlayWindow(this, app.overlay, app.sensors, app.displaySettings.keepScreenOn, scope)
                 watch = scope.launch {
                     app.recorder.state.map { it.ride?.phase }.distinctUntilChanged().collect { phase ->
                         if ((phase == WorkoutPhase.Paused || phase == WorkoutPhase.Recording) &&

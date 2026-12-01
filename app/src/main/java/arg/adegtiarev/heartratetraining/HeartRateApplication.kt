@@ -12,12 +12,14 @@ import arg.adegtiarev.heartratetraining.bluetooth.AndroidSensorTransport
 import arg.adegtiarev.heartratetraining.bluetooth.DataStoreStrapStore
 import arg.adegtiarev.heartratetraining.sensor.SensorRepository
 import arg.adegtiarev.heartratetraining.settings.DataStoreZoneSettings
+import arg.adegtiarev.heartratetraining.settings.DisplaySettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 open class HeartRateApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val displaySettings by lazy { DisplaySettings(this) }
     open val zones: ZoneSettingsRepository by lazy { DataStoreZoneSettings(this) }
     open val sensors by lazy {
         SensorRepository(

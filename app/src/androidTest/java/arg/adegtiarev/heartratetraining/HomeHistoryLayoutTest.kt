@@ -2,11 +2,13 @@ package arg.adegtiarev.heartratetraining
 
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import arg.adegtiarev.heartratetraining.sensor.*
@@ -41,13 +43,17 @@ class HomeHistoryLayoutTest {
             seconds * 1000L, bpm)
         val rides = listOf(ride(27, 8, 15, 2778, 136.0), ride(25, 18, 40, 4325, 142.0), ride(22, 9, 5, 1967, 128.0))
         var opened: String? = null
+        lateinit var host: View
         compose.setContent {
+            host = LocalView.current
             var history by remember { mutableStateOf(false) }
+            var keepScreenOn by remember { mutableStateOf(false) }
             HeartRateTrainingTheme {
                 if (history) HistoryScreen(WorkoutLoad.Ready(rides), { opened = it }, { history = false }, {})
-                else HomeScreen(HomeUiState(sensor, ZoneSettings.Saved(config)), false, false,
+                else HomeScreen(HomeUiState(sensor, ZoneSettings.Saved(config), keepScreenOn), false, false,
                     onPermission = {}, onEnableBluetooth = {}, onEnableLocation = {}, onFind = {}, onRetry = {},
-                    onDisconnect = {}, onSelect = {}, onZoneSettings = {}, onRetryZones = {}, onWorkoutAction = {}, onHistory = { history = true })
+                    onDisconnect = {}, onSelect = {}, onZoneSettings = {}, onRetryZones = {}, onWorkoutAction = {},
+                    onHistory = { history = true }, onKeepScreenOnChange = { keepScreenOn = it })
             }
         }
         val res = compose.activity.resources
@@ -58,6 +64,7 @@ class HomeHistoryLayoutTest {
         val actionIds = listOf(R.string.workout_start, R.string.workout_history, R.string.zone_settings, R.string.disconnect)
         val actions = actionIds.map { compose.onNodeWithText(res.getString(it)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
         val strap = compose.onNodeWithText("Coospo H9Z").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val checkbox = compose.onNodeWithText(res.getString(R.string.keep_screen_on)).assertIsDisplayed().assertIsOff()
         assertEquals(dial.width, dial.height, 1f)
         if (wide) {
             assertEquals(root.width / 4, dial.center.x, root.width * .035f)
@@ -69,13 +76,20 @@ class HomeHistoryLayoutTest {
             val gap = start.top - sensorPanel.bottom
             assertEquals(gap, minOf(history.top, settings.top) - start.bottom, 2f)
             assertEquals(gap / 2, sensorPanel.top - pane.top, 2f)
-            assertEquals(gap / 2, pane.bottom - maxOf(history.bottom, settings.bottom), 2f)
+            val option = checkbox.fetchSemanticsNode().boundsInRoot
+            assertTrue(option.left >= root.center.x)
+            assertEquals(gap, option.top - maxOf(history.bottom, settings.bottom), 2f)
+            assertEquals(gap / 2, pane.bottom - option.bottom, 2f)
         } else {
             assertTrue(strap.bottom <= dial.top && dial.bottom <= actions.first().top)
         }
         val suffix = if (wide) "landscape" else "portrait"
         compose.onRoot().captureScreen("home-$suffix")
+        compose.runOnIdle { assertFalse(host.keepScreenOn) }
+        checkbox.performClick().assertIsOn()
+        compose.runOnIdle { assertTrue(host.keepScreenOn) }
         compose.onNodeWithText(res.getString(R.string.workout_history)).performClick()
+        compose.runOnIdle { assertFalse(host.keepScreenOn) }
         val duration = res.getString(R.string.workout_duration_label, durationText(rides.first().activeMs, res.configuration.locales[0]))
         val avg = res.getString(R.string.workout_avg_short, res.getString(R.string.workout_bpm, 136))
         val firstMetric = compose.onNodeWithContentDescription(duration, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot

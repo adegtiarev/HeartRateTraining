@@ -206,6 +206,34 @@ class WorkoutOverlayWindowTest {
         automation.waitForIdle(250, 5_000)
     }
 
+    @Test fun keepScreenOnFollowsTheCheckboxAcrossHomeAndOverlay() {
+        val settings = app.displaySettings
+        val original = settings.keepScreenOn.value
+        fun overlayKeepsScreenOn() = compose.runOnUiThread {
+            val window = WindowInspector.getGlobalWindowViews().singleOrNull { it.id == R.id.overlay_pulse }
+            (window?.layoutParams as? WindowManager.LayoutParams)?.let {
+                it.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+            }
+        }
+        try {
+            settings.setKeepScreenOn(false)
+            val checkbox = button(R.string.keep_screen_on)
+            checkbox.performScrollTo().assertIsOff().performClick().assertIsOn()
+            compose.activityRule.scenario.recreate()
+            checkbox.assertIsOn()
+            mode("allow")
+            start()
+            click(R.string.overlay_show)
+            openSurface(false)
+            waitFor("visible overlay keeps the screen on") { overlayKeepsScreenOn() == true }
+            returnToWorkout()
+            checkbox.performScrollTo().performClick().assertIsOff()
+            waitFor("attached overlay releases the screen") { overlayKeepsScreenOn() == false }
+        } finally {
+            settings.setKeepScreenOn(original)
+        }
+    }
+
     private fun displayBounds(): Rect = checkNotNull(automation.takeScreenshot()).let {
         try { Rect(0, 0, it.width, it.height) } finally { it.recycle() }
     }
@@ -541,7 +569,7 @@ class WorkoutOverlayWindowTest {
         lateinit var host: WorkoutOverlayWindow
         try {
             instrumentation.runOnMainSync {
-                host = WorkoutOverlayWindow(context, request, app.sensors, scope)
+                host = WorkoutOverlayWindow(context, request, app.sensors, app.displaySettings.keepScreenOn, scope)
                 request.show(ride, true)
             }
             waitFor("recoverable attachment failure") { request.state.value?.phase == OverlayPhase.WindowFailed }

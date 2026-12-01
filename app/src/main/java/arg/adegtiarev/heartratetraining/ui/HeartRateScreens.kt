@@ -101,6 +101,7 @@ fun HeartRateScreens(
                     onFind = home::findStraps, onRetry = home::retry, onDisconnect = home::disconnect, onSelect = home::select,
                     onZoneSettings = { if (backStack.last() == HomeRoute) backStack.add(ZoneSettingsRoute) },
                     onRetryZones = home::retryZones,
+                    onKeepScreenOnChange = home::setKeepScreenOn,
                     onHistory = { if (backStack.lastOrNull() == HomeRoute) backStack.add(HistoryRoute) },
                     onWorkoutAction = {
                         when (ride?.phase) {

@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Entrenamiento por pulso</string>
     <string name="heart_rate">Frecuencia cardíaca</string>
+    <string name="keep_screen_on">Mantener la pantalla encendida</string>
     <string name="no_reading">—</string>
     <string name="number">%1$d</string>
     <string name="no_reading_description">Sin lectura actual de frecuencia cardíaca</string>

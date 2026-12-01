@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Heart Rate Training</string>
     <string name="heart_rate">Heart rate</string>
+    <string name="keep_screen_on">Keep screen on</string>
     <string name="no_reading">—</string>
     <string name="number">%1$d</string>
     <string name="no_reading_description">No current heart rate</string>

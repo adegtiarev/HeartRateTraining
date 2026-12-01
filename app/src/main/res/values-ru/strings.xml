@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Тренировка по пульсу</string>
     <string name="heart_rate">Пульс</string>
+    <string name="keep_screen_on">Не выключать экран</string>
     <string name="no_reading">—</string>
     <string name="number">%1$d</string>
     <string name="no_reading_description">Нет текущего показания пульса</string>

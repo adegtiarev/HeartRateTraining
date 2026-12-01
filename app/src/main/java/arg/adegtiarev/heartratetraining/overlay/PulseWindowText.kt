@@ -77,6 +77,14 @@ internal class PulseWindowText(context: Context) : TextView(context) {
         render()
     }
 
+    fun setWindowKeepScreenOn(enabled: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        val flags = if (enabled) params.flags or flag else params.flags and flag.inv()
+        if (params.flags == flags) return
+        params.flags = flags
+        updateWindowLayout()
+    }
+
     fun showBatteryAlert(next: BatteryAlertPhase) {
         if (next == batteryAlert) return
         val warningChanged = batteryAlert == BatteryAlertPhase.Inactive || next == BatteryAlertPhase.Inactive
@@ -185,12 +193,16 @@ internal class PulseWindowText(context: Context) : TextView(context) {
         val bottom = params.y + params.height
         if (lastBounds.left == params.x && lastBounds.top == params.y && lastBounds.right == right && lastBounds.bottom == bottom) return
         lastBounds.set(params.x, params.y, right, bottom)
-        if (isAttachedToWindow) {
-            try {
-                manager.updateViewLayout(this, params)
-            } catch (_: RuntimeException) {
-                onWindowFailure?.invoke()
-            }
+        updateWindowLayout()
+    }
+
+    private fun updateWindowLayout() {
+        // WindowManager assigns the root's parent before the first frame attaches it.
+        if (parent == null) return
+        try {
+            manager.updateViewLayout(this, params)
+        } catch (_: RuntimeException) {
+            onWindowFailure?.invoke()
         }
     }
 

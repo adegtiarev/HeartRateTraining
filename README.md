@@ -4,6 +4,16 @@ Heart Rate Training is an Android app for recording rides with a Bluetooth chest
 
 Initial development is complete. Feedback from rides guides bug fixes and improvements. You can build the app from the source in this repository. [Build instructions](#run-the-app)
 
+## Workout preview
+
+This simulated 48-minute ride includes a warm-up, four intervals and a cool-down. The first entry in History opens the results shown here. The ride averaged 135 BPM and peaked at 167 BPM.
+
+<p align="center">
+  <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="248" alt="Home showing 141 BPM in zone 3 at 27:18, with Keep screen on selected"></a> &nbsp;
+  <a href="docs/screenshots/workout-history.png"><img src="docs/screenshots/workout-history.png" width="248" alt="History listing five rides, with the 48-minute interval ride at the top"></a> &nbsp;
+  <a href="docs/screenshots/workout-results.png"><img src="docs/screenshots/workout-results.png" width="248" alt="Workout results showing four peaks on the heart rate chart and time spent in all five zones"></a>
+</p>
+
 ## Try live heart rate
 
 Put on the strap, open the app and grant access to nearby devices. Android 10 and 11 request location access for discovery. Tap **Find chest strap** and choose your device. Home shows live BPM as soon as the first measurement arrives. A dash appears if readings stop or the sensor reports poor contact. The app remembers the last working strap and looks for it on the next launch.
@@ -11,6 +21,8 @@ Put on the strap, open the app and grant access to nearby devices. Android 10 an
 If the connected strap reports its battery level, Home shows the percentage next to its name. Below 10%, the percentage blinks twice per second. Disconnecting the strap clears the battery reading.
 
 Home shows the pulse and zone in a circular dial. Turn the phone sideways to keep the dial centered on the left and the strap controls and workout actions together on the right.
+
+Select **Keep screen on** to keep the display awake while Home or the floating pulse window is visible. The phone uses its usual screen timeout when you clear the checkbox or leave Home with the overlay hidden. You can still lock the phone with the power button. The checkbox is off by default, and the app remembers your choice.
 
 **Disconnect** releases the strap for the rest of the current visit. Use **Connect** to reconnect manually or **Choose another strap** to select a replacement. Open **Zone settings** to color Home by heart rate, including before pairing a strap. The interface is available in English (default), Russian and Spanish.
 

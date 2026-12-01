@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -18,11 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -58,6 +61,7 @@ fun HomeScreen(
     onRetryZones: () -> Unit,
     onWorkoutAction: () -> Unit,
     onHistory: () -> Unit,
+    onKeepScreenOnChange: (Boolean) -> Unit,
     zone: HeartRateZone? = home.zone,
     workoutPhase: WorkoutPhase? = null,
     activeMs: Long = 0L,
@@ -112,9 +116,23 @@ fun HomeScreen(
             HomeNavButton(R.string.zone_settings, R.drawable.ride_settings, panel, onZoneSettings, Modifier.weight(1f))
         }
     }
+    val screenOption: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth()
+                .toggleable(value = home.keepScreenOn, role = Role.Checkbox, onValueChange = onKeepScreenOnChange)
+                .heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = home.keepScreenOn, onCheckedChange = null,
+                colors = CheckboxDefaults.colors(checkedColor = ink, uncheckedColor = ink, checkmarkColor = background))
+            Text(stringResource(R.string.keep_screen_on), fontFamily = Rubik)
+        }
+    }
 
     val screenTitle = stringResource(R.string.heart_rate)
-    Scaffold(modifier = Modifier.semantics { paneTitle = screenTitle }, containerColor = background, contentColor = ink) { insets ->
+    val screenModifier = if (home.keepScreenOn) Modifier.keepScreenOn() else Modifier
+    Scaffold(modifier = screenModifier.semantics { paneTitle = screenTitle }, containerColor = background, contentColor = ink) { insets ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
             val contentHeight = maxHeight
             if (maxWidth > maxHeight) {
@@ -132,6 +150,7 @@ fun HomeScreen(
                         sensorPanel()
                         workoutControls()
                         navigation()
+                        screenOption()
                     }
                 }
             } else {
@@ -149,6 +168,7 @@ fun HomeScreen(
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         workoutControls()
                         navigation()
+                        screenOption()
                     }
                 }
             }

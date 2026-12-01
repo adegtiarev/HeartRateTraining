@@ -16,6 +16,7 @@ import arg.adegtiarev.heartratetraining.workout.WorkoutOverlay
 import arg.adegtiarev.heartratetraining.workout.reading
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -26,6 +27,7 @@ internal class WorkoutOverlayWindow(
     private val context: Context,
     private val overlay: WorkoutOverlay,
     private val sensors: SensorRepository,
+    private val keepScreenOn: StateFlow<Boolean>,
     private val scope: CoroutineScope,
 ) {
     private val appOps = context.getSystemService(AppOpsManager::class.java)
@@ -61,11 +63,15 @@ internal class WorkoutOverlayWindow(
             sensors.expireStaleSample()
             val view = PulseWindowText(windowContext())
             view.onWindowFailure = { overlay.failed(ride.id, accessDenied = !Settings.canDrawOverlays(context)) }
+            view.setWindowKeepScreenOn(keepScreenOn.value)
             view.showReading(ride.reading(sensors.state.value.sample))
             view.context.getSystemService(WindowManager::class.java).addView(view, view.params)
             attached = view
             overlay.attached(ride.id)
             readings = scope.launch {
+                launch {
+                    keepScreenOn.collect(view::setWindowKeepScreenOn)
+                }
                 launch {
                     sensors.state.map { ride.reading(it.sample) }.distinctUntilChanged().collect(view::showReading)
                 }
