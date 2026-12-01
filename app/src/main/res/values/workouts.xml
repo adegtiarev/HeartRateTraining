@@ -9,11 +9,12 @@
     <string name="overlay_access_off">Display over other apps is off. Tap Show overlay to enable it.</string>
     <string name="overlay_error">Could not open the heart rate window. Check overlay access in Android settings and try again.</string>
     <string name="workout_start">Start workout</string>
-    <string name="workout_return">Return to workout</string>
     <string name="workout_history">History</string>
     <string name="workout_results">Workout results</string>
     <string name="workout_recording">Recording workout</string>
     <string name="workout_paused">Workout paused</string>
+    <string name="workout_recording_short">Recording</string>
+    <string name="workout_paused_short">Paused</string>
     <string name="workout_active_time">Active time</string>
     <string name="workout_pause">Pause</string>
     <string name="workout_resume">Resume</string>

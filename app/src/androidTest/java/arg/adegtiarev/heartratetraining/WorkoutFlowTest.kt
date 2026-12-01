@@ -5,17 +5,20 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import arg.adegtiarev.heartratetraining.overlay.OverlayPlacementStore
 import arg.adegtiarev.heartratetraining.sensor.*
 import arg.adegtiarev.heartratetraining.workout.*
+import arg.adegtiarev.heartratetraining.zones.ZoneSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.*
@@ -111,11 +114,83 @@ class WorkoutFlowTest {
         text(R.string.zone_save).performClick()
         await { text(R.string.workout_history).isDisplayed() && app.recorder.state.value.savedId == id }
         val avg = app.getString(R.string.workout_bpm, 143)
-        text(R.string.workout_avg_short, avg).performClick()
+        compose.onNodeWithContentDescription(app.getString(R.string.workout_avg_short, avg)).performClick()
         await { text(R.string.workout_chart).isDisplayed() }
         text(R.string.workout_bpm, 165).assertExists()
         text(R.string.workout_discard).assertDoesNotExist()
         assertEquals(1, runBlocking { dao.history().first().count { it.id == id } })
+    }
+
+    @Test fun controlsTheSameWorkoutOnHome() {
+        compose.activityRule.scenario.recreate()
+        await { app.packets.subscriptionCount.value > 0 }
+        check(app.packets.tryEmit(SensorEvent.BatteryLevel(78)))
+        fun dial(bpm: Int) = compose.onNodeWithContentDescription(app.getString(R.string.zone_reading,
+            app.resources.getQuantityString(R.plurals.pulse_description, bpm, bpm), app.getString(R.string.zone_number, 3)))
+        fun timer(status: Int) = compose.onNode(SemanticsMatcher.expectValue(
+            SemanticsProperties.StateDescription, app.getString(status)))
+        fun anchors() = listOf(dial(132), compose.onNodeWithTag("home-sensor-panel"),
+            text(R.string.workout_history), text(R.string.zone_settings)).map { it.fetchSemanticsNode().boundsInRoot }
+        pulse(132)
+        await { dial(132).isDisplayed() }
+        val original = anchors()
+        val orientation = if (compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+            "landscape" else "portrait"
+        compose.onRoot().captureScreen("ready-$orientation")
+
+        val id = start()
+        if (InstrumentationRegistry.getArguments().getString("captureScreens") == "true") {
+            await { SystemClock.elapsedRealtime() - app.recorder.state.value.originMs >= 2_000 }
+        }
+        pulse(132)
+        await { count(id) >= 1 && timer(R.string.workout_recording).isDisplayed() && dial(132).isDisplayed() }
+        assertEquals(original, anchors())
+        text(R.string.workout_pause).assertIsDisplayed()
+        text(R.string.overlay_show).assertIsDisplayed()
+        compose.onRoot().captureScreen("recording-$orientation")
+
+        click(R.string.workout_history)
+        await { compose.onNodeWithContentDescription(app.getString(R.string.workout_back)).isDisplayed() }
+        pulse(133)
+        await { runBlocking { dao.events(id).lastOrNull()?.bpm == 133 } }
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        await { text(R.string.workout_pause).isDisplayed() && dial(133).isDisplayed() }
+        click(R.string.zone_settings)
+        await { text(R.string.zone_title).isDisplayed() }
+        val originalSettings = app.fixtureSettings.value
+        try {
+            app.fixtureSettings.value = ZoneSettings.Unconfigured
+            val notification = app.getSystemService(NotificationManager::class.java).activeNotifications.single {
+                it.notification.channelId == "workout_recording"
+            }
+            notification.notification.contentIntent.send()
+            await { text(R.string.workout_pause).isDisplayed() }
+            pulse(132)
+            await { dial(132).isDisplayed() }
+            assertEquals(id, app.recorder.state.value.ride?.id)
+            click(R.string.workout_pause)
+            await { timer(R.string.workout_paused).isDisplayed() }
+            assertEquals(original, anchors())
+            val frozen = timer(R.string.workout_paused).fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
+            compose.mainClock.advanceTimeBy(350)
+            compose.onRoot().captureScreen("paused-$orientation")
+            pulse(134)
+            await { dial(134).isDisplayed() }
+            val pausedAt = SystemClock.elapsedRealtime()
+            await { SystemClock.elapsedRealtime() - pausedAt >= 1100 }
+            assertEquals(frozen, timer(R.string.workout_paused).fetchSemanticsNode().config[SemanticsProperties.ContentDescription])
+
+            click(R.string.workout_resume)
+            await { timer(R.string.workout_recording).isDisplayed() }
+            assertEquals(id, app.recorder.state.value.ride?.id)
+            click(R.string.workout_pause)
+            click(R.string.workout_finish)
+            await { text(R.string.workout_discard).isDisplayed() }
+            text(R.string.workout_discard).performClick()
+            await { text(R.string.workout_start).isDisplayed() && app.recorder.state.value.ride == null }
+        } finally {
+            app.fixtureSettings.value = originalSettings
+        }
     }
 
     @Test fun discardingAnEmptyRideRemovesTheDraftAndItsEvents() {

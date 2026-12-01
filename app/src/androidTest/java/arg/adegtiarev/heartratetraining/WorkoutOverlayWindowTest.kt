@@ -61,12 +61,10 @@ class WorkoutOverlayWindowTest {
     private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(
         automation.executeShellCommand(command)).bufferedReader().use { it.readText() }
     private fun waitFor(message: String, check: () -> Boolean) = compose.waitUntil(message, 12_000, check)
-    private fun button(id: Int) = compose.onNodeWithText(app.getString(id))
-    private fun scrollTo(id: Int) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(app.getString(id)))
-    private fun click(id: Int) {
-        scrollTo(id)
-        button(id).performClick()
+    private fun button(id: Int) = app.getString(id).let { label ->
+        compose.onNode(hasText(label) or hasContentDescription(label))
     }
+    private fun click(id: Int) = button(id).performScrollTo().performClick()
     private fun mode(value: String) { shell("appops set $pkg SYSTEM_ALERT_WINDOW $value") }
     private fun send(value: HeartRateMeasurement) {
         check(app.packets.tryEmit(SensorEvent.Measurement(value, SystemClock.elapsedRealtime())))
@@ -93,7 +91,7 @@ class WorkoutOverlayWindowTest {
     private fun returnToWorkout() {
         shell("am start -W -n $pkg/.MainActivity -a ${WorkoutService.OPEN_WORKOUT} -f 0x24000000")
         waitFor("Workout resumed") { compose.activityRule.scenario.state == androidx.lifecycle.Lifecycle.State.RESUMED }
-        scrollTo(R.string.workout_active_time)
+        compose.onNodeWithTag("home-sensor-panel").assertExists()
     }
 
     @Before fun prepare() {

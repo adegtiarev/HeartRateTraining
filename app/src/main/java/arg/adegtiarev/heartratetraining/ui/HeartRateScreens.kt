@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,6 +31,7 @@ private data object HomeRoute : NavKey
 @Serializable
 private data object ZoneSettingsRoute : NavKey
 
+// Older versions saved this key in the Android back stack while a workout was open.
 @Serializable private data object WorkoutRoute : NavKey
 @Serializable private data object HistoryRoute : NavKey
 @Serializable private data class ResultsRoute(val id: String, val pending: Boolean) : NavKey
@@ -56,29 +58,32 @@ fun HeartRateScreens(
     val session by workouts.session.collectAsStateWithLifecycle()
     val ride = session.ride
     val backStack = rememberNavBackStack(HomeRoute)
+    remember(backStack) { backStack.remove(WorkoutRoute) }
     fun back() { if (backStack.size > 1) backStack.removeLastOrNull() }
-    fun openRide() {
-        if (ride == null) return
+    fun returnHome() {
         while (backStack.size > 1) backStack.removeLastOrNull()
-        backStack.add(if (ride.phase == WorkoutPhase.Review) ResultsRoute(ride.id, true) else WorkoutRoute)
     }
     val review = ride?.phase == WorkoutPhase.Review
-    LaunchedEffect(session.loading, ride?.id, review, notificationVisit) {
-        if (session.loading) return@LaunchedEffect
-        val top = backStack.lastOrNull()
-        if (ride != null) {
-            if (top == HomeRoute || top == WorkoutRoute || notificationVisit > 0) openRide()
-        } else if (top == WorkoutRoute || (top is ResultsRoute && top.pending)) {
-            back()
-            if (top is ResultsRoute && top.id == session.savedId) backStack.add(HistoryRoute)
+    LaunchedEffect(notificationVisit) {
+        if (notificationVisit > 0) {
+            returnHome()
+            if (ride?.phase == WorkoutPhase.Review) backStack.add(ResultsRoute(ride.id, true))
         }
     }
-    val zone = when (backStack.lastOrNull()) {
-        HomeRoute -> state.zone
-        WorkoutRoute -> ride?.reading(state.sensor.sample)?.zone
-        else -> null
+    LaunchedEffect(session.loading, ride?.id, review) {
+        if (session.loading) return@LaunchedEffect
+        val top = backStack.lastOrNull()
+        if (ride?.phase == WorkoutPhase.Review && top == HomeRoute) {
+            backStack.add(ResultsRoute(ride.id, true))
+        } else if (ride == null && top is ResultsRoute && top.pending) {
+            back()
+            if (top.id == session.savedId) backStack.add(HistoryRoute)
+        }
     }
-    val background = zone?.let { opaqueRgb(it.rgb) } ?: MaterialTheme.colorScheme.background
+    val activeRide = ride?.takeIf { it.phase == WorkoutPhase.Recording || it.phase == WorkoutPhase.Paused }
+    val homeZone = if (activeRide == null) state.zone else activeRide.reading(state.sensor.sample).zone
+    val background = homeZone?.takeIf { backStack.lastOrNull() == HomeRoute }?.let { opaqueRgb(it.rgb) }
+        ?: MaterialTheme.colorScheme.background
     LaunchedEffect(background) { onBackgroundChanged(background) }
     NavDisplay(
         backStack = backStack,
@@ -86,6 +91,10 @@ fun HeartRateScreens(
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
         entryProvider = entryProvider {
             entry<HomeRoute> {
+                val overlay by workouts.overlayState.collectAsStateWithLifecycle()
+                val activeMs = if (activeRide?.phase == WorkoutPhase.Recording) {
+                    workouts.activeTimeMs.collectAsStateWithLifecycle(initialValue = activeRide.activeMs).value
+                } else activeRide?.activeMs ?: 0L
                 HomeScreen(
                     home = state, legacyLocation = legacyLocation, openPermissionSettings = openPermissionSettings,
                     onPermission = onPermission, onEnableBluetooth = onEnableBluetooth, onEnableLocation = onEnableLocation,
@@ -93,21 +102,27 @@ fun HeartRateScreens(
                     onZoneSettings = { if (backStack.last() == HomeRoute) backStack.add(ZoneSettingsRoute) },
                     onRetryZones = home::retryZones,
                     onHistory = { if (backStack.lastOrNull() == HomeRoute) backStack.add(HistoryRoute) },
-                    onStart = {
-                        if (ride != null) openRide()
-                        else when (state.sensor.access) {
-                            SensorAccess.PermissionNeeded -> onPermission()
-                            SensorAccess.BluetoothOff -> onEnableBluetooth()
-                            SensorAccess.LocationOff -> onEnableLocation()
-                            SensorAccess.Ready -> onStartWorkout((state.settings as? ZoneSettings.Saved)?.configuration)
+                    onWorkoutAction = {
+                        when (ride?.phase) {
+                            WorkoutPhase.Recording -> workouts.pause(ride.id)
+                            WorkoutPhase.Paused -> workouts.resume(ride.id)
+                            WorkoutPhase.Review -> if (backStack.last() == HomeRoute) backStack.add(ResultsRoute(ride.id, true))
+                            null -> when (state.sensor.access) {
+                                SensorAccess.PermissionNeeded -> onPermission()
+                                SensorAccess.BluetoothOff -> onEnableBluetooth()
+                                SensorAccess.LocationOff -> onEnableLocation()
+                                SensorAccess.Ready -> onStartWorkout((state.settings as? ZoneSettings.Saved)?.configuration)
+                                else -> Unit
+                            }
                             else -> Unit
                         }
                     },
-                    workoutAction = when {
-                        review -> R.string.workout_results
-                        ride != null -> R.string.workout_return
-                        else -> R.string.workout_start
-                    },
+                    zone = homeZone, workoutPhase = ride?.phase, activeMs = activeMs,
+                    onFinish = { activeRide?.let { workouts.finish(it.id) } },
+                    overlay = overlay?.takeIf { it.rideId == activeRide?.id }?.phase,
+                    onShowOverlay = { activeRide?.let { onShowOverlay(it.id) } },
+                    onHideOverlay = { activeRide?.let { workouts.hideOverlay(it.id) } },
+                    onOverlaySettings = { activeRide?.let { onOverlaySettings(it.id) } },
                     startEnabled = ride != null || (!session.loading && !session.starting &&
                         session.error != WorkoutError.Storage && (state.settings is ZoneSettings.Saved ||
                         state.settings == ZoneSettings.Unconfigured) && state.sensor.access !in
@@ -120,18 +135,6 @@ fun HeartRateScreens(
                     onRetryWorkout = workouts::retry,
                     explainNotifications = explainNotifications && ride == null,
                 )
-            }
-            entry<WorkoutRoute> {
-                val live by workouts.live.collectAsStateWithLifecycle()
-                val overlay by workouts.overlayState.collectAsStateWithLifecycle()
-                live?.let { current ->
-                    val id = current.ride.id
-                    WorkoutScreen(current, legacyLocation, { workouts.pause(id) }, { workouts.resume(id) },
-                        { workouts.finish(id) }, home::retry, ::back,
-                        overlay = overlay?.takeIf { it.rideId == id }?.phase,
-                        onShowOverlay = { onShowOverlay(id) }, onHideOverlay = { workouts.hideOverlay(id) },
-                        onOverlaySettings = { onOverlaySettings(id) })
-                }
             }
             entry<HistoryRoute> {
                 val model = viewModel { HistoryViewModel(library) }

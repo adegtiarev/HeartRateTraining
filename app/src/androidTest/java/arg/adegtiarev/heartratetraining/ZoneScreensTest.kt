@@ -86,7 +86,7 @@ class ZoneScreensTest {
             ) {
                 HeartRateTrainingTheme {
                     val home = viewModel { HomeViewModel(sensors, zones) }
-                    val workouts = viewModel { WorkoutViewModel(recorder, sensors, WorkoutOverlay(recorder.state)) { now } }
+                    val workouts = viewModel { WorkoutViewModel(recorder, WorkoutOverlay(recorder.state)) { now } }
                     HeartRateScreens(home, zones, false, false, {}, {}, {}, {}, workouts, library, {}, {}, {})
                 }
             }

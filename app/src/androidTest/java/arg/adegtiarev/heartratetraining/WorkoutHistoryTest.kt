@@ -1,13 +1,10 @@
 package arg.adegtiarev.heartratetraining
 
-import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import arg.adegtiarev.heartratetraining.workout.*
-import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.After
@@ -40,9 +37,9 @@ class WorkoutHistoryTest {
         text(R.string.workout_history).performScrollTo().performClick()
         for (ride in listOf(long, short)) {
             val avg = app.getString(R.string.workout_bpm, ride.average!!)
-            val row = text(R.string.workout_avg_short, avg)
+            val row = compose.onNodeWithContentDescription(app.getString(R.string.workout_avg_short, avg))
             compose.waitUntil(10_000) { row.isDisplayed() }
-            if (ride == long) screenshot("workout-history")
+            if (ride == long) compose.onRoot().captureScreen("workout-history")
             row.performClick()
             compose.waitUntil(10_000) { text(R.string.workout_average).isDisplayed() }
             text(R.string.workout_bpm, ride.average).assertExists()
@@ -52,7 +49,7 @@ class WorkoutHistoryTest {
             if (ride == long) {
                 val locale = app.resources.configuration.locales[0]
                 text(R.string.workout_less_than, java.text.NumberFormat.getPercentInstance(locale).format(.01)).assertExists()
-                screenshot("workout-results")
+                compose.onRoot().captureScreen("workout-results")
             }
             text(R.string.zone_open_range, 162).performScrollTo().assertIsDisplayed()
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -88,12 +85,5 @@ class WorkoutHistoryTest {
             }
         }
         checkNotNull(app.library.results(id))
-    }
-
-    private fun screenshot(name: String) {
-        if (InstrumentationRegistry.getArguments().getString("captureScreens") != "true") return
-        compose.waitForIdle()
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(app.cacheDir, name + ".png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

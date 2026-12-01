@@ -1,26 +1,44 @@
 package arg.adegtiarev.heartratetraining.ui
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import android.content.res.Resources
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import arg.adegtiarev.heartratetraining.R
 import arg.adegtiarev.heartratetraining.sensor.*
+import arg.adegtiarev.heartratetraining.ui.theme.PlexMono
+import arg.adegtiarev.heartratetraining.ui.theme.Rubik
+import arg.adegtiarev.heartratetraining.workout.OverlayPhase
+import arg.adegtiarev.heartratetraining.workout.WorkoutPhase
 import arg.adegtiarev.heartratetraining.zones.HeartRateZone
 import arg.adegtiarev.heartratetraining.zones.ZoneSettings
 
@@ -38,131 +56,181 @@ fun HomeScreen(
     onSelect: (Strap) -> Unit,
     onZoneSettings: () -> Unit,
     onRetryZones: () -> Unit,
-    onStart: () -> Unit,
+    onWorkoutAction: () -> Unit,
     onHistory: () -> Unit,
-    workoutAction: Int = R.string.workout_start,
+    zone: HeartRateZone? = home.zone,
+    workoutPhase: WorkoutPhase? = null,
+    activeMs: Long = 0L,
+    overlay: OverlayPhase? = null,
+    onFinish: () -> Unit = {},
+    onShowOverlay: () -> Unit = {},
+    onHideOverlay: () -> Unit = {},
+    onOverlaySettings: () -> Unit = {},
     startEnabled: Boolean = true,
     workoutError: Int? = null,
     onRetryWorkout: () -> Unit = {},
     explainNotifications: Boolean = false,
 ) {
     val state = home.sensor
-    val zoneColor = home.zone?.let { opaqueRgb(it.rgb) }
-    val background = zoneColor ?: MaterialTheme.colorScheme.background
-    val foreground = zoneColor?.let(::contrastingText) ?: MaterialTheme.colorScheme.onBackground
+    val onRide = workoutPhase == WorkoutPhase.Recording || workoutPhase == WorkoutPhase.Paused
+    val background = zone?.let { opaqueRgb(it.rgb) } ?: MaterialTheme.colorScheme.background
+    val ink = contrastingText(background)
+    val panel = if (zone == null) ink.copy(alpha = .08f).compositeOver(background)
+        else (if (ink == Color.White) Color.Black else Color.White).copy(alpha = .28f).compositeOver(background)
     val picker = state.access == SensorAccess.Ready &&
-        state.phase in setOf(SensorPhase.Scanning, SensorPhase.ScanFinished)
+        (state.phase == SensorPhase.Scanning || state.phase == SensorPhase.ScanFinished)
     BackHandler(enabled = picker, onBack = onDisconnect)
-    Scaffold(containerColor = background, contentColor = foreground) { insets ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(insets).wrapContentWidth().widthIn(max = 600.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+
+    val sensorPanel: @Composable () -> Unit = {
+        HomeSensorPanel(state, panel, picker, legacyLocation, openPermissionSettings,
+            onPermission, onEnableBluetooth, onEnableLocation, onFind, onRetry, onDisconnect, onSelect)
+    }
+    val zoneError = !onRide && (home.settings == ZoneSettings.Invalid || home.settings == ZoneSettings.ReadError)
+    val workoutControls: @Composable () -> Unit = {
+        if (!picker || workoutPhase != null || workoutError != null || zoneError) Column(
+            Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
-                Text(stringResource(R.string.heart_rate), style = MaterialTheme.typography.headlineMedium)
-            }
-            item { PulseDisplay(state.sample?.bpm, home.zone) }
-            if (!picker) item {
-                Button(onClick = onStart, enabled = startEnabled,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(workoutAction)) }
-                if (explainNotifications) Text(stringResource(R.string.workout_notification_permission),
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-            }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    SecondaryAction(R.string.workout_history, onHistory)
-                    SecondaryAction(R.string.zone_settings, onZoneSettings)
-                }
-            }
-            if (workoutError != null) item {
+            if (workoutError != null) {
                 Text(stringResource(workoutError))
-                if (workoutError == R.string.workout_storage_error) SecondaryAction(R.string.retry, onRetryWorkout)
+                if (workoutError == R.string.workout_storage_error) RetryButton(onRetryWorkout)
             }
-            item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(statusText(state, legacyLocation)), style = MaterialTheme.typography.bodyLarge)
-                    if (!picker) StrapDetails(state)
-                }
+            if (zoneError) {
+                Text(stringResource(R.string.zone_read_error))
+                RetryButton(onRetryZones)
             }
-            if (state.storageError) {
-                item { Text(stringResource(R.string.storage_error)) }
+            if (!picker || workoutPhase != null) {
+                HomeWorkoutActions(workoutPhase, startEnabled, ink, background, panel, overlay,
+                    onWorkoutAction, onFinish, onShowOverlay, onHideOverlay)
+                if (explainNotifications) Text(stringResource(R.string.workout_notification_permission),
+                    style = MaterialTheme.typography.bodySmall, fontFamily = Rubik)
             }
-            if (home.settings == ZoneSettings.Invalid || home.settings == ZoneSettings.ReadError) {
-                item { Text(stringResource(R.string.zone_read_error)) }
-                item { SecondaryAction(R.string.retry, onRetryZones) }
-            }
-            item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    when (state.access) {
-                        SensorAccess.PermissionNeeded -> Action(
-                            if (openPermissionSettings) R.string.open_settings else R.string.grant_permission, onPermission)
-                        SensorAccess.BluetoothOff -> Action(R.string.enable_bluetooth, onEnableBluetooth)
-                        SensorAccess.LocationOff -> Action(R.string.enable_location, onEnableLocation)
-                        SensorAccess.Ready -> when (state.phase) {
-                            SensorPhase.Scanning -> SecondaryAction(R.string.cancel, onDisconnect)
-                            SensorPhase.ScanFinished -> {
-                                Action(R.string.scan_again, onFind)
-                                SecondaryAction(R.string.cancel, onDisconnect)
-                            }
-                            SensorPhase.Searching, SensorPhase.Connecting, SensorPhase.Waiting, SensorPhase.Live,
-                            SensorPhase.ContactLost, SensorPhase.Stale -> Action(R.string.disconnect, onDisconnect, zoneColor)
-                            SensorPhase.Idle -> {
-                                if (state.remembered != null) {
-                                    Action(R.string.connect, onRetry)
-                                    SecondaryAction(R.string.choose_strap, onFind)
-                                } else Action(R.string.find_strap, onFind)
-                            }
-                            else -> {
-                                Action(R.string.retry, onRetry)
-                                if (state.active != null || state.remembered != null) {
-                                    SecondaryAction(R.string.choose_strap, onFind)
-                                }
-                            }
-                        }
-                        SensorAccess.Checking, SensorAccess.Unavailable -> Unit
+        }
+    }
+    val navigation: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeNavButton(R.string.workout_history, R.drawable.ride_history, panel, onHistory, Modifier.weight(1f))
+            HomeNavButton(R.string.zone_settings, R.drawable.ride_settings, panel, onZoneSettings, Modifier.weight(1f))
+        }
+    }
+
+    val screenTitle = stringResource(R.string.heart_rate)
+    Scaffold(modifier = Modifier.semantics { paneTitle = screenTitle }, containerColor = background, contentColor = ink) { insets ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
+            val contentHeight = maxHeight
+            if (maxWidth > maxHeight) {
+                val diameter = minOf(272.dp, maxWidth / 2 - 24.dp, maxHeight - 24.dp).coerceAtLeast(1.dp)
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        HomePulseDial(state.sample?.bpm, zone, diameter, background, panel, workoutPhase, activeMs)
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                            .heightIn(min = contentHeight).padding(horizontal = 16.dp)
+                            .testTag("home-landscape-controls"),
+                        verticalArrangement = Arrangement.SpaceAround,
+                    ) {
+                        sensorPanel()
+                        workoutControls()
+                        navigation()
                     }
                 }
-            }
-            if (picker) {
-                items(state.nearby, key = { it.strap.id }) { device ->
-                    OutlinedButton(onClick = { onSelect(device.strap) }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                            Text(device.strap.name ?: stringResource(R.string.unnamed_sensor))
-                            val suffix = device.strap.id.takeLast(5)
-                            Text(
-                                stringResource(if (device.advertisesHeartRate) R.string.heart_sensor_id else R.string.device_id, suffix),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
+            } else {
+                val diameter = minOf(272.dp, maxWidth - 40.dp).coerceAtLeast(1.dp)
+                Column(
+                    Modifier.align(Alignment.Center).widthIn(max = 600.dp).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    sensorPanel()
+                    Box(Modifier.padding(vertical = 16.dp)) {
+                        HomePulseDial(state.sample?.bpm, zone, diameter, background, panel, workoutPhase, activeMs)
+                    }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        workoutControls()
+                        navigation()
                     }
                 }
             }
         }
     }
+    if (onRide && overlay == OverlayPhase.ExplainAccess) {
+        AlertDialog(onDismissRequest = onHideOverlay,
+            title = { Text(stringResource(R.string.overlay_title)) },
+            text = { Text(stringResource(R.string.overlay_explanation, stringResource(R.string.app_name))) },
+            confirmButton = { TextButton(onOverlaySettings) { Text(stringResource(R.string.overlay_settings)) } },
+            dismissButton = { TextButton(onHideOverlay) { Text(stringResource(R.string.cancel)) } })
+    }
 }
 
 @Composable
-internal fun PulseDisplay(bpm: Int?, zone: HeartRateZone?) {
+private fun RetryButton(onClick: () -> Unit) {
+    TextButton(onClick, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) {
+        Text(stringResource(R.string.retry), fontFamily = Rubik)
+    }
+}
+
+@Composable
+internal fun HomeNavButton(@StringRes label: Int, @DrawableRes icon: Int, panel: Color, onClick: () -> Unit,
+    modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val ink = contrastingText(panel)
+    OutlinedButton(onClick, modifier.heightIn(min = 52.dp), enabled = enabled, shape = CircleShape,
+        border = BorderStroke(1.dp, ink.copy(alpha = .25f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = panel, contentColor = ink),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(label), fontFamily = Rubik, fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun HomePulseDial(bpm: Int?, zone: HeartRateZone?, diameter: Dp, background: Color, panel: Color,
+    phase: WorkoutPhase?, activeMs: Long) {
     val resources = LocalResources.current
     val reading = resources.pulseNumber(bpm)
-    val zoneName = zone?.let { stringResource(R.string.zone_number, it.number) }
     val description = resources.pulseDescription(bpm, zone)
-    Surface(
-        color = if (zone == null) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
-        contentColor = if (zone == null) MaterialTheme.colorScheme.onSurface else LocalContentColor.current,
-        shape = MaterialTheme.shapes.extraLarge,
-    ) {
+    val face = panel.copy(alpha = .3f).compositeOver(background)
+    val ink = contrastingText(face)
+    val edge = ink.copy(alpha = .25f)
+    val density = LocalDensity.current
+    // Keep even a five-digit BLE reading inside the circular face.
+    val digitSize = with(density) { minOf(96.sp.toDp(), diameter * minOf(.36f, 1.32f / reading.length)).toSp() }
+    val zoneSize = with(density) { minOf(16.sp.toDp(), diameter * .085f).toSp() }
+    val unitSize = with(density) { minOf(18.sp.toDp(), diameter * .10f).toSp() }
+    Box(Modifier.size(diameter).background(face, CircleShape).border(6.dp, edge, CircleShape)) {
         Column(
-            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }
-                .padding(horizontal = 12.dp, vertical = 24.dp),
+            Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = description },
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
-            Text(reading, style = MaterialTheme.typography.displayLarge.copy(
-                fontSize = 78.sp, lineHeight = 86.sp, fontWeight = FontWeight.Medium))
-            Text(stringResource(R.string.bpm_unit), style = MaterialTheme.typography.titleMedium)
-            if (zoneName != null) Text(zoneName, style = MaterialTheme.typography.headlineSmall)
+            if (zone != null) {
+                Surface(shape = CircleShape, color = panel, contentColor = contrastingText(panel),
+                    border = BorderStroke(1.dp, edge)) {
+                    Text(stringResource(R.string.zone_number, zone.number), Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+                        fontFamily = Rubik, fontWeight = FontWeight.Bold, fontSize = zoneSize, lineHeight = zoneSize * 1.15f)
+                }
+            }
+            Text(reading, color = ink, fontFamily = PlexMono, fontWeight = FontWeight.Bold,
+                fontSize = digitSize, lineHeight = digitSize, letterSpacing = (-2).sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.bpm_unit), color = ink, fontFamily = Rubik, fontWeight = FontWeight.Medium,
+                fontSize = unitSize, lineHeight = unitSize * 1.15f)
+        }
+        if (phase == WorkoutPhase.Recording || phase == WorkoutPhase.Paused) {
+            val paused = phase == WorkoutPhase.Paused
+            val duration = durationText(activeMs)
+            val timeDescription = stringResource(R.string.workout_duration_label, duration)
+            val status = stringResource(if (paused) R.string.workout_paused else R.string.workout_recording)
+            val timerSize = with(density) { minOf(14.sp.toDp(), diameter * .055f).toSp() }
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = diameter * .075f)
+                .clearAndSetSemantics { contentDescription = timeDescription; stateDescription = status },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(if (paused) R.string.workout_paused_short else R.string.workout_recording_short),
+                    color = ink, fontFamily = Rubik, fontSize = timerSize, lineHeight = timerSize * 1.15f)
+                Text(duration, color = ink, fontFamily = PlexMono, fontWeight = FontWeight.Bold,
+                    fontSize = timerSize, lineHeight = timerSize * 1.15f)
+            }
         }
     }
 }
@@ -174,20 +242,6 @@ internal fun Resources.pulseDescription(bpm: Int?, zone: HeartRateZone?): String
     if (bpm == null) return getString(R.string.no_reading_description)
     val pulse = getQuantityString(R.plurals.pulse_description, bpm, bpm)
     return if (zone == null) pulse else getString(R.string.zone_reading, pulse, getString(R.string.zone_number, zone.number))
-}
-
-@Composable
-private fun Action(@StringRes label: Int, onClick: () -> Unit, zoneColor: Color? = null) {
-    val colors = if (zoneColor == null) ButtonDefaults.buttonColors()
-        else ButtonDefaults.buttonColors(containerColor = contrastingText(zoneColor), contentColor = zoneColor)
-    Button(onClick = onClick, colors = colors) { Text(stringResource(label)) }
-}
-
-@Composable
-private fun SecondaryAction(@StringRes label: Int, onClick: () -> Unit) {
-    TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) {
-        Text(stringResource(label))
-    }
 }
 
 internal fun opaqueRgb(rgb: Int) = Color(rgb or 0xFF000000.toInt())

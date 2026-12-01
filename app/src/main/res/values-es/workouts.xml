@@ -8,11 +8,12 @@
     <string name="overlay_access_off">El permiso para mostrarse sobre otras aplicaciones está desactivado. Toca Mostrar ventana de pulso para activarlo.</string>
     <string name="overlay_error">No se pudo abrir la ventana de pulso. Comprueba el permiso para mostrarse sobre otras aplicaciones en los ajustes de Android y vuelve a intentarlo.</string>
     <string name="workout_start">Iniciar entrenamiento</string>
-    <string name="workout_return">Volver al entrenamiento</string>
     <string name="workout_history">Historial</string>
     <string name="workout_results">Resultados del entrenamiento</string>
     <string name="workout_recording">Entrenamiento en curso</string>
     <string name="workout_paused">Entrenamiento en pausa</string>
+    <string name="workout_recording_short">Grabando</string>
+    <string name="workout_paused_short">En pausa</string>
     <string name="workout_active_time">Tiempo activo</string>
     <string name="workout_pause">Pausar</string>
     <string name="workout_resume">Reanudar</string>

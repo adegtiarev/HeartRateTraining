@@ -8,25 +8,29 @@ Initial development is complete. Feedback from rides guides bug fixes and improv
 
 Put on the strap, open the app and grant access to nearby devices. Android 10 and 11 request location access for discovery. Tap **Find chest strap** and choose your device. Home shows live BPM as soon as the first measurement arrives. A dash appears if readings stop or the sensor reports poor contact. The app remembers the last working strap and looks for it on the next launch.
 
-If the connected strap reports its battery level, Home and Workout show the percentage next to its name. Below 10%, the percentage blinks twice per second. Disconnecting the strap clears the battery reading.
+If the connected strap reports its battery level, Home shows the percentage next to its name. Below 10%, the percentage blinks twice per second. Disconnecting the strap clears the battery reading.
+
+Home shows the pulse and zone in a circular dial. Turn the phone sideways to keep the dial centered on the left and the strap controls and workout actions together on the right.
 
 **Disconnect** releases the strap for the rest of the current visit. Use **Connect** to reconnect manually or **Choose another strap** to select a replacement. Open **Zone settings** to color Home by heart rate, including before pairing a strap. The interface is available in English (default), Russian and Spanish.
 
 ## Record and review a ride
 
-Tap **Start workout** on Home. The workout screen shows live pulse and active time. The workout notification takes you back from another app. On Android 13 and later you can decline notification permission and continue recording. A first ride with unconfigured zones still records pulse and time.
+Tap **Start workout** on Home. The pulse dial shows the recording status and active time below the live reading. The start button changes to **Pause**, and the overlay control appears beside it. You can visit History or Zone settings during a ride. The workout notification brings you back to Home. On Android 13 and later you can decline notification permission and continue recording. A first ride with unconfigured zones still records pulse and time.
 
 **Pause** freezes the timer and recording while live BPM stays visible. **Resume** continues the same ride. A lost signal leaves the active timer running and creates a break in the chart. From Pause, choose **Finish** to review average and maximum BPM, the timeline and time in each zone. Average BPM is the arithmetic mean of recorded readings. Percentages use the observed time assigned to zones. The ride keeps the boundaries and colors captured at Start.
 
 **Save** adds the ride to **History**. Each row shows its date, active duration and average BPM. Tap any row to reopen its results. **Discard** removes the draft and its readings. If Android stops the app during a ride, the next launch offers the same choices for the captured portion.
 
+In portrait, the History card shows the two measurements below the start date and time. In landscape, the date, active duration and average BPM line up in columns for comparison across rides.
+
 ## See your pulse over a map
 
-Start a workout and tap **Show overlay**. The first time, tap **Open settings** and allow the app to display over other apps. If Android shows a list, select Heart Rate Training. Return to Workout, then open your navigator. The window shows live BPM on the current zone's color. TalkBack can read the BPM and zone together.
+Start a workout on Home and tap **Show overlay**. The first time, tap **Open settings** and allow the app to display over other apps. If Android shows a list, select Heart Rate Training. Return to Home, then open your navigator. The window shows live BPM on the current zone's color. TalkBack can read the BPM and zone together.
 
 The window first opens in the upper-right corner with large digits. Drag it with one finger to leave your map controls clear. Start with two fingertips on the window and spread them to enlarge the window and digits, or pinch them together to make both smaller. The app remembers the position and size when you hide the window, start another workout or restart the app. Rotating the phone keeps the window in the same relative part of the screen.
 
-If the ride began with unconfigured zones, the digits appear on black. A white dash on black means the app is waiting for a fresh reading. The window keeps showing live pulse during Pause. To hide it, return to Workout from the notification or from Home and tap **Hide overlay**. Recording continues. **Finish** removes the window, and each new ride starts with it hidden.
+If the ride began with unconfigured zones, the digits appear on black. A white dash on black means the app is waiting for a fresh reading. The window keeps showing live pulse during Pause. To hide it, open Home and tap **Hide overlay**. Recording continues. **Finish** removes the window, and each new ride starts with it hidden.
 
 When the strap battery drops below 10%, the overlay alternates between its usual background and white twice per second. A white zone alternates with black so the warning stays visible. The digits keep their contrast in both phases. At 10% or higher the background stays steady.
 
@@ -34,8 +38,8 @@ When the strap battery drops below 10%, the overlay alternates between its usual
 
 1. **Put on the strap and open the app.** On first use, choose the strap from nearby devices and connect it to the phone. On later launches, the app looks for the remembered strap and connects automatically when it is available. You can also disconnect it manually. The app uses the standard Bluetooth Low Energy Heart Rate Service and has been tested with the Coospo H9Z. [Bluetooth Heart Rate Service](https://www.bluetooth.com/specifications/specs/heart-rate-service-1-0/) · [Coospo H9Z](https://www.coospo.com/products/h9z-chest-heart-rate-monitor)
 2. **Check your pulse on Home.** Before you start recording, the home screen shows a large heart rate reading in beats per minute (BPM). The screen background takes the color of your current zone. A large **Start workout** button is the main action. **History** opens the list of saved workouts. **Settings** opens your zone boundaries and colors.
-3. **Start the workout.** The workout screen keeps the large BPM reading and zone-colored background and adds an elapsed workout timer and a **Pause** button. Recording continues while another app is in front or the screen is off. Enable the optional overlay to see BPM over the navigator. [Overlay controls](#see-your-pulse-over-a-map)
-4. **Pause, then resume or finish.** Tap **Pause** to stay on the workout screen and see live BPM while the recorder skips new readings. **Resume** continues recording into the same workout. Only **Finish** ends the workout and opens its results. A lost signal leaves the timer running during recording. The overlay shows a dash on a black background until fresh readings return.
+3. **Start the workout.** Home keeps the pulse dial, strap panel and navigation in place. Recording continues while another app is in front or the screen is off. Enable the optional overlay to see BPM over the navigator. [Overlay controls](#see-your-pulse-over-a-map)
+4. **Pause, then resume or finish.** Home keeps showing live BPM during **Pause** and freezes the active timer. **Resume** continues recording into the same workout. **Finish** ends the workout and opens its results. A lost signal leaves the timer running during recording. The overlay shows a dash on a black background until fresh readings return.
 5. **Review the results and choose Save or Discard.** See the heart rate timeline, the zones reached and time in each zone before deciding. **Save** adds the workout to History in the local database. **Discard** removes the draft and its readings.
 
 ## Zone colors
@@ -50,7 +54,7 @@ The default palette runs from the lowest to the highest intensity.
 | --- | --- | --- | --- | --- | --- |
 | Background | Gray | Green | Blue | Orange | Red |
 
-Tap a color to select a swatch or enter a six-digit RGB value. **Save** applies all four boundaries and five colors together. **Cancel** discards your edits. Home stays neutral until the first save. With a fresh reading, Home shows the zone number and fills the screen with its saved color. A change in settings takes effect even if the strap keeps reporting the same BPM. When the signal expires, Home returns to a neutral background and a dash. Settings survive a restart. Each workout captures the configuration at its start.
+Tap a color to select a swatch or enter a six-digit RGB value. **Save** applies all four boundaries and five colors together. **Cancel** discards your edits. Home stays neutral until the first save. With a fresh reading, Home shows the zone number and fills the screen with its saved color. Before a workout, saving settings updates the dial immediately. During a workout, the dial and overlay use the configuration captured at Start. When the signal expires, Home returns to a neutral background and a dash. Settings survive a restart.
 
 ## Run the app
 
@@ -78,3 +82,5 @@ The step documents preserve the original implementation and test procedures for 
 ## License
 
 The project's original code and documentation are in the public domain under The Unlicense. Anyone may use, modify, sell and redistribute them for any purpose, without attribution. The Gradle Wrapper and third-party libraries carry their own licenses. [License text](LICENSE)
+
+Home and History include Rubik and IBM Plex Mono under the SIL Open Font License. [Rubik license](app/src/main/assets/licenses/Rubik-OFL.txt) · [IBM Plex Mono license](app/src/main/assets/licenses/IBM-Plex-Mono-OFL.txt)

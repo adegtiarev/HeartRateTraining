@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
     private val sensors get() = app.sensors
     private val zones get() = app.zones
     private val workouts by viewModels<WorkoutViewModel> {
-        viewModelFactory { initializer { WorkoutViewModel(app.recorder, sensors, app.overlay, SystemClock::elapsedRealtime) } }
+        viewModelFactory { initializer { WorkoutViewModel(app.recorder, app.overlay, SystemClock::elapsedRealtime) } }
     }
     private var notificationVisit by mutableIntStateOf(0)
     private var explainNotifications by mutableStateOf(false)

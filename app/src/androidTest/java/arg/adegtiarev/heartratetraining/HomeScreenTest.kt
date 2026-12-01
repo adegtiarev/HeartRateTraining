@@ -29,7 +29,7 @@ class HomeScreenTest {
         compose.setContent {
             HeartRateTrainingTheme {
                 HomeScreen(HomeUiState(state.value), legacyLocation = legacyLocation, openPermissionSettings = false,
-                    onZoneSettings = {}, onRetryZones = {}, onStart = {}, onHistory = {},
+                    onZoneSettings = {}, onRetryZones = {}, onWorkoutAction = {}, onHistory = {},
                     onPermission = { state.value = SensorState(access = SensorAccess.Ready) },
                     onEnableBluetooth = {}, onEnableLocation = {}, onRetry = {},
                     onFind = { state.value = state.value.copy(phase = SensorPhase.Scanning,
@@ -50,13 +50,13 @@ class HomeScreenTest {
         compose.onNodeWithText("Test strap").performClick()
         button(R.string.waiting).assertIsDisplayed()
         noReading().assertIsDisplayed()
-        button(R.string.strap_battery_label).assertDoesNotExist()
-        compose.runOnIdle {
-            state.value = state.value.copy(phase = SensorPhase.Live, sample = PulseSample(72, 1000), batteryPercent = 10)
-        }
         val formatter = NumberFormat.getPercentInstance(compose.activity.resources.configuration.locales[0])
         fun battery(label: Int, value: Int) = compose.onNodeWithContentDescription(
             compose.activity.getString(label, formatter.format(value / 100.0)))
+        battery(R.string.strap_battery_level, 10).assertDoesNotExist()
+        compose.runOnIdle {
+            state.value = state.value.copy(phase = SensorPhase.Live, sample = PulseSample(72, 1000), batteryPercent = 10)
+        }
         battery(R.string.strap_battery_level, 10).assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(batteryPercent = 9) }
         val lowBattery = battery(R.string.strap_battery_low, 9)
@@ -64,7 +64,6 @@ class HomeScreenTest {
         fun percentageVisible(): Boolean {
             val pixels = lowBattery.captureToImage().toPixelMap()
             val background = pixels[pixels.width - 1, 0]
-            // The right edge contains the percent sign. The static label stays on the left.
             return (pixels.width * 4 / 5 until pixels.width).any { x ->
                 (0 until pixels.height).any { y -> pixels[x, y] != background }
             }

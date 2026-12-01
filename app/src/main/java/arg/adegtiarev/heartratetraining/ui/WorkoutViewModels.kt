@@ -3,8 +3,6 @@ package arg.adegtiarev.heartratetraining.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import arg.adegtiarev.heartratetraining.data.WorkoutLibrary
-import arg.adegtiarev.heartratetraining.sensor.SensorRepository
-import arg.adegtiarev.heartratetraining.sensor.SensorState
 import arg.adegtiarev.heartratetraining.workout.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -12,27 +10,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-data class LiveWorkout(val ride: Workout, val sensor: SensorState, val activeMs: Long)
-
 class WorkoutViewModel(
     private val recorder: WorkoutRecorder,
-    sensors: SensorRepository,
     private val overlay: WorkoutOverlay,
     clock: () -> Long,
 ) : ViewModel() {
     val session = recorder.state
     val overlayState = overlay.state
-    val live = combine(session, sensors.state, flow {
+    val activeTimeMs = combine(session, flow {
         while (true) {
             emit(clock())
             delay(250)
         }
-    }) { state, sensor, now ->
-        state.ride?.let {
-            val active = if (it.phase == WorkoutPhase.Recording) it.advance(now - state.originMs).activeMs else it.activeMs
-            LiveWorkout(it, sensor, active)
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+    }) { state, now ->
+        val ride = state.ride ?: return@combine 0L
+        val elapsed = if (ride.phase == WorkoutPhase.Recording) ride.advance(now - state.originMs).activeMs else ride.activeMs
+        elapsed / 1000 * 1000
+    }.distinctUntilChanged()
 
     fun pause(id: String) = recorder.pause(id)
     fun resume(id: String) = recorder.resume(id)
