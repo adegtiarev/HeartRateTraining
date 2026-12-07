@@ -2,6 +2,8 @@ package arg.adegtiarev.heartratetraining.zones
 
 import arg.adegtiarev.heartratetraining.sensor.PulseSample
 import arg.adegtiarev.heartratetraining.sensor.SensorState
+import arg.adegtiarev.heartratetraining.settings.SettingsState
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.ui.HomeUiState
 import arg.adegtiarev.heartratetraining.ui.ZoneDraft
 import arg.adegtiarev.heartratetraining.ui.parseRgb
@@ -61,15 +63,15 @@ class HeartRateZonesTest {
     }
 
     @Test fun zeroIsAReadingAndMissingSettingsOrSamplesHaveNoZone() {
-        val settings = ZoneSettings.Saved(ZoneConfiguration.create(manual, colors)!!)
+        val settings = TrainingSettings(ZoneConfiguration.create(manual, colors)!!)
         val sensor = SensorState(sample = PulseSample(0, 0))
         assertEquals(1, HomeUiState(sensor, settings).zone?.number)
-        assertNull(HomeUiState(sensor, ZoneSettings.Unconfigured).zone)
-        assertNull(HomeUiState(sensor, ZoneSettings.ReadError).zone)
+        assertNull(HomeUiState(sensor, TrainingSettings()).zone)
+        assertNull(HomeUiState(sensor, SettingsState.ReadError).zone)
         assertNull(HomeUiState(SensorState(), settings).zone)
         val steady = sensor.copy(sample = PulseSample(130, 10))
         assertEquals(3, HomeUiState(steady, settings).zone?.number)
-        val edited = ZoneSettings.Saved(ZoneConfiguration.create(listOf(108, 135, 144, 162), colors)!!)
+        val edited = TrainingSettings(ZoneConfiguration.create(listOf(108, 135, 144, 162), colors)!!)
         assertEquals(HeartRateZone(2, colors[1]), HomeUiState(steady, edited).zone)
     }
 }

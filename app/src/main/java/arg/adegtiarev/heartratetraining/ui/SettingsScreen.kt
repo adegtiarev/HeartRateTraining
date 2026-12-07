@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,18 +37,18 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ZoneSettingsScreen(state: ZoneEditorState, model: ZoneSettingsViewModel) {
+fun SettingsScreen(state: SettingsEditorState, model: SettingsViewModel) {
     BackHandler(onBack = model::back)
-    val editing = state as? ZoneEditorState.Editing
+    val editing = state as? SettingsEditorState.Editing
     Scaffold(
         modifier = Modifier.imePadding(),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.zone_title)) }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }) },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (editing?.saveFailed == true) FieldError(R.string.zone_save_error)
-                    if (editing?.showErrors == true && editing.draft.configuration() == null) {
+                    if (editing?.showErrors == true && (editing.zonesInvalid || editing.profileInvalid)) {
                         FieldError(R.string.zone_form_error)
                     }
                     Row(
@@ -71,8 +72,8 @@ fun ZoneSettingsScreen(state: ZoneEditorState, model: ZoneSettingsViewModel) {
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
             when (state) {
-                is ZoneEditorState.Editing -> ZoneForm(state, model)
-                is ZoneEditorState.LoadFailed -> Column(
+                is SettingsEditorState.Editing -> SettingsForm(state, model)
+                is SettingsEditorState.LoadFailed -> Column(
                     Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(stringResource(R.string.zone_read_error))
@@ -81,8 +82,8 @@ fun ZoneSettingsScreen(state: ZoneEditorState, model: ZoneSettingsViewModel) {
                         Text(stringResource(R.string.zone_replace))
                     }
                 }
-                ZoneEditorState.Loading -> Text(stringResource(R.string.zone_loading), Modifier.padding(20.dp))
-                ZoneEditorState.Finished -> Unit
+                SettingsEditorState.Loading -> Text(stringResource(R.string.zone_loading), Modifier.padding(20.dp))
+                SettingsEditorState.Finished -> Unit
             }
         }
     }
@@ -100,20 +101,23 @@ fun ZoneSettingsScreen(state: ZoneEditorState, model: ZoneSettingsViewModel) {
 }
 
 @Composable
-private fun ZoneForm(state: ZoneEditorState.Editing, model: ZoneSettingsViewModel) {
+private fun SettingsForm(state: SettingsEditorState.Editing, model: SettingsViewModel) {
     var calculatorOpen by rememberSaveable { mutableStateOf(false) }
     var colorIndex by rememberSaveable { mutableIntStateOf(-1) }
     val scroll = rememberScrollState()
     val rowPositions = remember { List(ZONE_COUNT) { BringIntoViewRequester() } }
     val calculatorPosition = remember { BringIntoViewRequester() }
+    val profilePosition = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    LaunchedEffect(state.showErrors) {
-        if (state.showErrors) {
+    LaunchedEffect(state.invalidSaveAttempts) {
+        if (state.showErrors && state.zonesInvalid) {
             val index = (0 until ZONE_COUNT).firstOrNull {
                 state.draft.palette[it] == null || (it > 0 && state.draft.errors[it - 1] != null)
             }
             if (index != null) rowPositions[index].bringIntoView()
+        } else if (state.showErrors && state.profileInvalid) {
+            profilePosition.bringIntoView()
         }
     }
     BoxWithConstraints(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -122,6 +126,8 @@ private fun ZoneForm(state: ZoneEditorState.Editing, model: ZoneSettingsViewMode
             Modifier.fillMaxWidth().verticalScroll(scroll).padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Text(stringResource(R.string.zone_title), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium)
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column {
                     if (!columns.stacked) ZoneTableHeader(columns)
@@ -157,12 +163,13 @@ private fun ZoneForm(state: ZoneEditorState.Editing, model: ZoneSettingsViewMode
                     }
                 }
             }
+            RiderProfileForm(Modifier.bringIntoViewRequester(profilePosition), state, model)
         }
     }
 }
 
 @Composable
-private fun ZoneCalculator(state: ZoneEditorState.Editing, model: ZoneSettingsViewModel, onApplied: () -> Unit) {
+private fun ZoneCalculator(state: SettingsEditorState.Editing, model: SettingsViewModel, onApplied: () -> Unit) {
     val age = state.source == MaximumSource.AdultAge
     val suggestion = suggestZones(state.source, state.input)
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,7 +207,7 @@ private val swatchNames = listOf(R.string.zone_gray, R.string.zone_green, R.stri
     R.string.zone_red, R.string.zone_black, R.string.zone_white)
 
 @Composable
-internal fun ZoneColorEditor(state: ZoneEditorState.Editing, index: Int, model: ZoneSettingsViewModel) {
+internal fun ZoneColorEditor(state: SettingsEditorState.Editing, index: Int, model: SettingsViewModel) {
     val selected = state.draft.palette[index]
     FlowRow {
         zoneSwatches.forEachIndexed { position, rgb ->

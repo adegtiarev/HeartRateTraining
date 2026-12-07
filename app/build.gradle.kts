@@ -42,6 +42,7 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets["androidTest"].assets.srcDir("schemas")
 }
 
 kotlin {

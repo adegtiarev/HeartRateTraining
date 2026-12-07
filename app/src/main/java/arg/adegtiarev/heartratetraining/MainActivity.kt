@@ -35,14 +35,13 @@ import arg.adegtiarev.heartratetraining.ui.HomeViewModel
 import arg.adegtiarev.heartratetraining.ui.WorkoutViewModel
 import arg.adegtiarev.heartratetraining.workout.WorkoutService
 import arg.adegtiarev.heartratetraining.workout.OverlayPhase
-import arg.adegtiarev.heartratetraining.zones.ZoneConfiguration
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.ui.contrastingText
 import arg.adegtiarev.heartratetraining.ui.theme.HeartRateTrainingTheme
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as HeartRateApplication
     private val sensors get() = app.sensors
-    private val zones get() = app.zones
     private val workouts by viewModels<WorkoutViewModel> {
         viewModelFactory { initializer { WorkoutViewModel(app.recorder, app.overlay, SystemClock::elapsedRealtime) } }
     }
@@ -50,7 +49,7 @@ class MainActivity : ComponentActivity() {
     private var explainNotifications by mutableStateOf(false)
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startRecordingService() }
     private val model by viewModels<HomeViewModel> {
-        viewModelFactory { initializer { HomeViewModel(sensors, zones, app.displaySettings) } }
+        viewModelFactory { initializer { HomeViewModel(sensors, app.settings, app.displaySettings) } }
     }
     private var openPermissionSettings by mutableStateOf(false)
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -76,7 +75,7 @@ class MainActivity : ComponentActivity() {
             HeartRateTrainingTheme {
                 HeartRateScreens(
                     home = model,
-                    zones = zones,
+                    settings = app.settings,
                     workouts = workouts, library = app.library, onStartWorkout = ::startWorkout,
                     onShowOverlay = { id -> app.overlay.show(id, Settings.canDrawOverlays(this)) },
                     onOverlaySettings = ::openOverlaySettings,
@@ -124,8 +123,8 @@ class MainActivity : ComponentActivity() {
         false
     }
 
-    private fun startWorkout(config: ZoneConfiguration?) {
-        if (!app.recorder.requestStart(config)) return
+    private fun startWorkout(settings: TrainingSettings) {
+        if (!app.recorder.requestStart(settings)) return
         if (Build.VERSION.SDK_INT >= 33 && shouldAskNotifications()) {
             getSharedPreferences("workout_permissions", MODE_PRIVATE).edit { putBoolean("asked_notifications", true) }
             explainNotifications = false

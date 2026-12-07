@@ -75,16 +75,16 @@ private fun ColumnLabel(label: Int, modifier: Modifier = Modifier, align: TextAl
 @Composable
 internal fun ZoneTableRow(
     modifier: Modifier,
-    state: ZoneEditorState.Editing,
+    state: SettingsEditorState.Editing,
     index: Int,
-    model: ZoneSettingsViewModel,
+    model: SettingsViewModel,
     columns: ZoneTableColumns,
     colorOpen: Boolean,
     onColorClick: () -> Unit,
 ) {
     val number = index + 1
     val input = state.draft.thresholds.getOrNull(index - 1).orEmpty()
-    val issue = state.draft.errors.getOrNull(index - 1).takeIf { state.showErrors || input.isNotEmpty() }
+    val issue = state.draft.errors.getOrNull(index - 1).takeIf { (state.showErrors && state.zonesRequired) || input.isNotEmpty() }
     val message = when (issue) {
         ThresholdError.OutOfOrder -> stringResource(R.string.zone_threshold_order)
         ThresholdError.OutOfRange -> stringResource(R.string.zone_threshold_invalid)
@@ -134,7 +134,7 @@ private fun ZoneColorButton(number: Int, rgb: Int?, enabled: Boolean, onClick: (
 
 @Composable
 private fun ZoneBounds(
-    modifier: Modifier, state: ZoneEditorState.Editing, index: Int, input: String, issue: String?,
+    modifier: Modifier, state: SettingsEditorState.Editing, index: Int, input: String, issue: String?,
     showLabels: Boolean, onChange: (String) -> Unit,
 ) {
     val number = index + 1

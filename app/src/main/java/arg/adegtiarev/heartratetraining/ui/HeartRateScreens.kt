@@ -20,9 +20,8 @@ import arg.adegtiarev.heartratetraining.sensor.SensorAccess
 import arg.adegtiarev.heartratetraining.workout.WorkoutError
 import arg.adegtiarev.heartratetraining.workout.WorkoutPhase
 import arg.adegtiarev.heartratetraining.workout.reading
-import arg.adegtiarev.heartratetraining.zones.ZoneConfiguration
-import arg.adegtiarev.heartratetraining.zones.ZoneSettings
-import arg.adegtiarev.heartratetraining.zones.ZoneSettingsRepository
+import arg.adegtiarev.heartratetraining.settings.SettingsRepository
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -39,7 +38,7 @@ private data object ZoneSettingsRoute : NavKey
 @Composable
 fun HeartRateScreens(
     home: HomeViewModel,
-    zones: ZoneSettingsRepository,
+    settings: SettingsRepository,
     legacyLocation: Boolean,
     openPermissionSettings: Boolean,
     onPermission: () -> Unit,
@@ -48,7 +47,7 @@ fun HeartRateScreens(
     onBackgroundChanged: (Color) -> Unit,
     workouts: WorkoutViewModel,
     library: WorkoutLibrary,
-    onStartWorkout: (ZoneConfiguration?) -> Unit,
+    onStartWorkout: (TrainingSettings) -> Unit,
     onShowOverlay: (String) -> Unit,
     onOverlaySettings: (String) -> Unit,
     notificationVisit: Int = 0,
@@ -92,6 +91,7 @@ fun HeartRateScreens(
         entryProvider = entryProvider {
             entry<HomeRoute> {
                 val overlay by workouts.overlayState.collectAsStateWithLifecycle()
+                val savedSettings = state.settings as? TrainingSettings
                 val activeMs = if (activeRide?.phase == WorkoutPhase.Recording) {
                     workouts.activeTimeMs.collectAsStateWithLifecycle(initialValue = activeRide.activeMs).value
                 } else activeRide?.activeMs ?: 0L
@@ -99,8 +99,8 @@ fun HeartRateScreens(
                     home = state, legacyLocation = legacyLocation, openPermissionSettings = openPermissionSettings,
                     onPermission = onPermission, onEnableBluetooth = onEnableBluetooth, onEnableLocation = onEnableLocation,
                     onFind = home::findStraps, onRetry = home::retry, onDisconnect = home::disconnect, onSelect = home::select,
-                    onZoneSettings = { if (backStack.last() == HomeRoute) backStack.add(ZoneSettingsRoute) },
-                    onRetryZones = home::retryZones,
+                    onSettings = { if (backStack.last() == HomeRoute) backStack.add(ZoneSettingsRoute) },
+                    onRetrySettings = home::retrySettings,
                     onKeepScreenOnChange = home::setKeepScreenOn,
                     onHistory = { if (backStack.lastOrNull() == HomeRoute) backStack.add(HistoryRoute) },
                     onWorkoutAction = {
@@ -112,7 +112,7 @@ fun HeartRateScreens(
                                 SensorAccess.PermissionNeeded -> onPermission()
                                 SensorAccess.BluetoothOff -> onEnableBluetooth()
                                 SensorAccess.LocationOff -> onEnableLocation()
-                                SensorAccess.Ready -> onStartWorkout((state.settings as? ZoneSettings.Saved)?.configuration)
+                                SensorAccess.Ready -> savedSettings?.let(onStartWorkout)
                                 else -> Unit
                             }
                             else -> Unit
@@ -125,8 +125,7 @@ fun HeartRateScreens(
                     onHideOverlay = { activeRide?.let { workouts.hideOverlay(it.id) } },
                     onOverlaySettings = { activeRide?.let { onOverlaySettings(it.id) } },
                     startEnabled = ride != null || (!session.loading && !session.starting &&
-                        session.error != WorkoutError.Storage && (state.settings is ZoneSettings.Saved ||
-                        state.settings == ZoneSettings.Unconfigured) && state.sensor.access !in
+                        session.error != WorkoutError.Storage && savedSettings != null && state.sensor.access !in
                         setOf(SensorAccess.Unavailable, SensorAccess.Checking)),
                     workoutError = when (session.error) {
                         WorkoutError.Service -> R.string.workout_service_error
@@ -152,14 +151,14 @@ fun HeartRateScreens(
                     session.error == WorkoutError.Storage)
             }
             entry<ZoneSettingsRoute> {
-                val model = viewModel { ZoneSettingsViewModel(zones) }
+                val model = viewModel { SettingsViewModel(settings) }
                 val editor by model.state.collectAsStateWithLifecycle()
-                LaunchedEffect(editor == ZoneEditorState.Finished) {
-                    if (editor == ZoneEditorState.Finished && backStack.lastOrNull() == ZoneSettingsRoute) {
+                LaunchedEffect(editor == SettingsEditorState.Finished) {
+                    if (editor == SettingsEditorState.Finished && backStack.lastOrNull() == ZoneSettingsRoute) {
                         backStack.removeLastOrNull()
                     }
                 }
-                ZoneSettingsScreen(editor, model)
+                SettingsScreen(editor, model)
             }
         },
     )

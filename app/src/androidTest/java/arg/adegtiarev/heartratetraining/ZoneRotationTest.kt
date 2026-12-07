@@ -12,15 +12,15 @@ class ZoneRotationTest {
 
     @Test fun settingsRouteAndUnfinishedDraftSurviveActivityRecreation() {
         fun text(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
-        text(R.string.zone_settings).performClick()
+        text(R.string.settings_title).performClick()
         val field = compose.onNodeWithTag("threshold-2")
         field.performScrollTo().performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("0")) }
         field.assertTextContains("0")
         compose.activityRule.scenario.recreate()
-        text(R.string.zone_title).assertIsDisplayed()
+        text(R.string.settings_title).assertIsDisplayed()
         compose.onNodeWithTag("threshold-2").performScrollTo().assertTextContains("0")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         text(R.string.zone_discard).performClick()
-        text(R.string.zone_settings).assertIsDisplayed()
+        text(R.string.settings_title).assertIsDisplayed()
     }
 }

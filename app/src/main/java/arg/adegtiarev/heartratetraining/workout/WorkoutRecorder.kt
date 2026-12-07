@@ -4,7 +4,7 @@ import arg.adegtiarev.heartratetraining.data.WorkoutDao
 import arg.adegtiarev.heartratetraining.sensor.PulseSample
 import arg.adegtiarev.heartratetraining.sensor.SensorRecorder
 import arg.adegtiarev.heartratetraining.sensor.SensorRepository
-import arg.adegtiarev.heartratetraining.zones.ZoneConfiguration
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -33,7 +33,7 @@ class WorkoutRecorder(
     private val mutable = MutableStateFlow(RecordingState())
     val state = mutable.asStateFlow()
     private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
-    private var snapshot: ZoneConfiguration? = null
+    private var snapshot = TrainingSettings()
     private var endService: (() -> Unit)? = null
     private var heartbeat: Job? = null
     private var recordingFrom = 0L
@@ -63,10 +63,10 @@ class WorkoutRecorder(
         submit { mutable.value = RecordingState(loading = false, ride = dao.recover()) }
     }
 
-    fun requestStart(zones: ZoneConfiguration?): Boolean {
+    fun requestStart(settings: TrainingSettings): Boolean {
         val current = mutable.value
         if (current.loading || current.starting || current.ride != null || current.error == WorkoutError.Storage) return false
-        snapshot = zones
+        snapshot = settings
         mutable.value = RecordingState(loading = false, starting = true)
         return true
     }
@@ -80,7 +80,7 @@ class WorkoutRecorder(
         if (!mutable.value.starting) return false
         endService = onEnd
         val origin = clock()
-        val ride = Workout(UUID.randomUUID().toString(), wallClock(), snapshot)
+        val ride = Workout(UUID.randomUUID().toString(), wallClock(), snapshot.zones, profile = snapshot.profile)
         recordingFrom = origin
         submit {
             dao.create(ride)

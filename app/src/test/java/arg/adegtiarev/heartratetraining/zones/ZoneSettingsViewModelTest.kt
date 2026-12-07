@@ -1,7 +1,12 @@
 package arg.adegtiarev.heartratetraining.zones
 
-import arg.adegtiarev.heartratetraining.ui.ZoneEditorState
-import arg.adegtiarev.heartratetraining.ui.ZoneSettingsViewModel
+import arg.adegtiarev.heartratetraining.settings.SettingsRepository
+import arg.adegtiarev.heartratetraining.settings.SettingsState
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
+import arg.adegtiarev.heartratetraining.ui.SettingsEditorState
+import arg.adegtiarev.heartratetraining.ui.SettingsViewModel
+import arg.adegtiarev.heartratetraining.workout.RiderProfile
+import arg.adegtiarev.heartratetraining.workout.Sex
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -20,24 +25,24 @@ class ZoneSettingsViewModelTest {
     private var fail = false
     private var writes = 0
     private val gate = CompletableDeferred<Unit>()
-    private val repository = object : ZoneSettingsRepository {
-        override val settings = MutableStateFlow<ZoneSettings>(ZoneSettings.Saved(saved))
+    private val repository = object : SettingsRepository {
+        override val settings = MutableStateFlow<SettingsState>(TrainingSettings(saved))
         override fun retry() = Unit
-        override suspend fun save(configuration: ZoneConfiguration) {
+        override suspend fun save(settings: TrainingSettings) {
             writes++
             gate.await()
             if (fail) throw IOException("fixture")
-            settings.value = ZoneSettings.Saved(configuration)
+            this.settings.value = settings
         }
     }
-    private lateinit var model: ZoneSettingsViewModel
-    private val editor get() = model.state.value as ZoneEditorState.Editing
+    private lateinit var model: SettingsViewModel
+    private val editor get() = model.state.value as SettingsEditorState.Editing
 
     @Before fun start() { Dispatchers.setMain(dispatcher) }
     @After fun stop() { Dispatchers.resetMain() }
 
     @Test fun recalculationAndFailedSavePreserveColorsAndRetryCommitsOnce() = runTest {
-        model = ZoneSettingsViewModel(repository)
+        model = SettingsViewModel(repository)
         runCurrent()
         model.setColor(2, "1234ab")
         model.setSource(MaximumSource.AdultAge)
@@ -58,16 +63,16 @@ class ZoneSettingsViewModelTest {
         assertEquals(1, writes)
         assertTrue(editor.saveFailed)
         assertEquals(expected, editor.draft.configuration())
-        assertEquals(ZoneSettings.Saved(saved), repository.settings.value)
+        assertEquals(TrainingSettings(saved), repository.settings.value)
         fail = false
         model.save()
         runCurrent()
-        assertEquals(ZoneEditorState.Finished, model.state.value)
-        assertEquals(ZoneSettings.Saved(expected), repository.settings.value)
+        assertEquals(SettingsEditorState.Finished, model.state.value)
+        assertEquals(TrainingSettings(expected), repository.settings.value)
     }
 
     @Test fun invalidOrCancelledEditsNeverWriteAndReopeningStartsFromDisk() = runTest {
-        model = ZoneSettingsViewModel(repository)
+        model = SettingsViewModel(repository)
         runCurrent()
         model.setThreshold(0, "")
         model.save()
@@ -77,29 +82,64 @@ class ZoneSettingsViewModelTest {
         model.keepEditing()
         assertEquals("", editor.draft.thresholds[0])
         model.cancel()
-        model = ZoneSettingsViewModel(repository)
+        model = SettingsViewModel(repository)
         runCurrent()
         assertEquals(saved, editor.draft.configuration())
         assertEquals(0, writes)
     }
 
     @Test fun failedReadsStayDistinctFromFirstUseAndRetryCanRecover() = runTest {
-        repository.settings.value = ZoneSettings.ReadError
-        model = ZoneSettingsViewModel(repository)
+        repository.settings.value = SettingsState.ReadError
+        model = SettingsViewModel(repository)
         runCurrent()
-        assertEquals(ZoneEditorState.LoadFailed(false), model.state.value)
-        repository.settings.value = ZoneSettings.Invalid
+        assertEquals(SettingsEditorState.LoadFailed(false), model.state.value)
+        repository.settings.value = SettingsState.Invalid
         model.retryRead()
         runCurrent()
-        assertEquals(ZoneEditorState.LoadFailed(true), model.state.value)
+        assertEquals(SettingsEditorState.LoadFailed(true), model.state.value)
         model.replaceInvalid()
         assertNull(editor.draft.configuration())
         assertEquals(0, writes)
         model.cancel()
-        repository.settings.value = ZoneSettings.Unconfigured
-        model = ZoneSettingsViewModel(repository)
+        repository.settings.value = TrainingSettings()
+        model = SettingsViewModel(repository)
         runCurrent()
         assertTrue(editor.draft.thresholds.all(String::isEmpty))
         assertEquals(5, editor.draft.palette.size)
+    }
+
+    @Test fun optionalProfileValidatesWithoutZonesAndCanBeRemoved() = runTest {
+        repository.settings.value = TrainingSettings()
+        model = SettingsViewModel(repository)
+        runCurrent()
+        model.setWeight("75,5")
+        model.save()
+        assertTrue(editor.profileInvalid)
+        assertFalse(editor.zonesInvalid)
+        model.setSex(Sex.Male)
+        model.setAge("17")
+        model.save()
+        assertTrue(editor.profileInvalid)
+        model.setAge("35")
+        model.setWeight("-1")
+        model.save()
+        assertTrue(editor.profileInvalid)
+        assertEquals(0, writes)
+        model.setWeight("75,5")
+        model.back()
+        assertTrue(editor.confirmDiscard)
+        model.keepEditing()
+        gate.complete(Unit)
+        model.save()
+        runCurrent()
+        val profile = RiderProfile(Sex.Male, 35, 75.5)
+        assertEquals(TrainingSettings(profile = profile), repository.settings.value)
+        model = SettingsViewModel(repository)
+        runCurrent()
+        assertEquals(profile, editor.profile.profile())
+        model.clearProfile()
+        model.save()
+        runCurrent()
+        assertEquals(TrainingSettings(), repository.settings.value)
     }
 }

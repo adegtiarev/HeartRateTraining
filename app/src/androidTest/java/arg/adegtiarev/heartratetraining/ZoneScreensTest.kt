@@ -18,6 +18,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.room.Room
 import arg.adegtiarev.heartratetraining.data.WorkoutDatabase
 import arg.adegtiarev.heartratetraining.data.WorkoutLibrary
+import arg.adegtiarev.heartratetraining.settings.SettingsRepository
+import arg.adegtiarev.heartratetraining.settings.SettingsState
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.workout.WorkoutRecorder
 import arg.adegtiarev.heartratetraining.workout.WorkoutOverlay
 import androidx.test.espresso.Espresso.closeSoftKeyboard
@@ -50,10 +53,10 @@ class ZoneScreensTest {
         override suspend fun read(): Strap? = null
         override suspend fun write(strap: Strap) = Unit
     }, scope) { now }
-    private val zones = object : ZoneSettingsRepository {
-        override val settings = MutableStateFlow<ZoneSettings>(ZoneSettings.Unconfigured)
+    private val zones = object : SettingsRepository {
+        override val settings = MutableStateFlow<SettingsState>(TrainingSettings())
         override fun retry() = Unit
-        override suspend fun save(configuration: ZoneConfiguration) { settings.value = ZoneSettings.Saved(configuration) }
+        override suspend fun save(settings: TrainingSettings) { this.settings.value = settings }
     }
     private lateinit var resources: Resources
     private lateinit var database: WorkoutDatabase
@@ -116,14 +119,14 @@ class ZoneScreensTest {
         launch("en")
         val sample = compose.runOnIdle { sensors.state.value.sample!! }
         val neutral = background()
-        click(R.string.zone_settings)
+        click(R.string.settings_title)
         click(R.string.zone_calculator)
         compose.onNodeWithTag("maximum-input").performTextReplacement("180")
         click(R.string.zone_apply_calculation)
         save()
         assertZone(3, Color(0xFF1565C0))
 
-        click(R.string.zone_settings)
+        click(R.string.settings_title)
         threshold(3).performTextReplacement("135")
         compose.onNodeWithContentDescription(label(R.string.zone_color_description, 2, "#2E7D32")).performScrollTo().performClick()
         compose.onNodeWithContentDescription(label(R.string.zone_swatch, label(R.string.zone_black), "000000")).performScrollTo().performClick()
@@ -131,7 +134,7 @@ class ZoneScreensTest {
         assertZone(2, Color.Black)
         assertEquals(sample, compose.runOnIdle { sensors.state.value.sample })
 
-        click(R.string.zone_settings)
+        click(R.string.settings_title)
         threshold(3).performTextReplacement("126")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText(label(R.string.zone_keep_editing)).performClick()
@@ -144,7 +147,7 @@ class ZoneScreensTest {
         compose.runOnIdle { events.tryEmit(SensorEvent.Measurement(HeartRateMeasurement.Pulse(130), now)) }
         assertZone(2, Color.Black)
         click(R.string.disconnect)
-        click(R.string.zone_settings)
+        click(R.string.settings_title)
         compose.onNodeWithText(label(R.string.cancel)).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText(label(R.string.disconnected)).assertIsDisplayed()
         compose.onNodeWithContentDescription(label(R.string.no_reading_description)).assertIsDisplayed()
@@ -152,7 +155,7 @@ class ZoneScreensTest {
 
     private fun localizedWhiteZone(language: String) {
         launch(language)
-        click(R.string.zone_settings)
+        click(R.string.settings_title)
         click(R.string.zone_calculator)
         click(R.string.zone_adult_age)
         compose.onNodeWithTag("maximum-input").performTextReplacement("35")
@@ -172,7 +175,7 @@ class ZoneScreensTest {
 
     @Test fun tableDerivesTheAdjacentEndAndKeepsTheFifthZoneOpenAtLargeText() {
         launch("ru", fontScale = 2f)
-        click(R.string.zone_settings)
+        click(R.string.settings_title)
         fun enter(zone: Int, value: String) {
             threshold(zone).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
         }

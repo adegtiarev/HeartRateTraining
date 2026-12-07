@@ -22,11 +22,11 @@ Home shows the pulse and zone in a circular dial. Turn the phone sideways to kee
 
 Select **Keep screen on** to keep the display awake while Home or the floating pulse window is visible. The phone uses its usual screen timeout when you clear the checkbox or leave Home with the overlay hidden. You can still lock the phone with the power button. The checkbox is off by default, and the app remembers your choice.
 
-**Disconnect** releases the strap for the rest of the current visit. Use **Connect** to reconnect manually or **Choose another strap** to select a replacement. Open **Zone settings** to color Home by heart rate, including before pairing a strap. The interface is available in English (default), Russian and Spanish.
+**Disconnect** releases the strap for the rest of the current visit. Use **Connect** to reconnect manually or **Choose another strap** to select a replacement. Open **Settings** to choose zone colors or fill in your rider profile, including before pairing a strap. The interface is available in English (default), Russian and Spanish.
 
 ## Record and review a ride
 
-Tap **Start workout** on Home. The pulse dial shows the recording status and active time below the live reading. The start button changes to **Pause**, and the overlay control appears beside it. You can visit History or Zone settings during a ride. The workout notification brings you back to Home. On Android 13 and later you can decline notification permission and continue recording. A first ride with unconfigured zones still records pulse and time.
+Tap **Start workout** on Home. The pulse dial shows the recording status and active time below the live reading. The start button changes to **Pause**, and the overlay control appears beside it. You can visit History or Settings during a ride. The workout notification brings you back to Home. On Android 13 and later you can decline notification permission and continue recording. A first ride with unconfigured zones still records pulse and time.
 
 **Pause** freezes the timer and recording while live BPM stays visible. **Resume** continues the same ride. A lost signal leaves the active timer running and creates a break in the chart. From Pause, choose **Finish** to review average and maximum BPM, the timeline and time in each zone. Average BPM is the arithmetic mean of recorded readings. Percentages use the observed time assigned to zones. The ride keeps the boundaries and colors captured at Start.
 
@@ -47,14 +47,14 @@ When the strap battery drops below 10%, the overlay alternates between its usual
 ## Rider workflow
 
 1. **Put on the strap and open the app.** On first use, choose the strap from nearby devices and connect it to the phone. On later launches, the app looks for the remembered strap and connects automatically when it is available. You can also disconnect it manually. The app uses the standard Bluetooth Low Energy Heart Rate Service and has been tested with the Coospo H9Z. [Bluetooth Heart Rate Service](https://www.bluetooth.com/specifications/specs/heart-rate-service-1-0/) · [Coospo H9Z](https://www.coospo.com/products/h9z-chest-heart-rate-monitor)
-2. **Check your pulse on Home.** Before you start recording, the home screen shows a large heart rate reading in beats per minute (BPM). The screen background takes the color of your current zone. A large **Start workout** button is the main action. **History** opens the list of saved workouts. **Settings** opens your zone boundaries and colors.
+2. **Check your pulse on Home.** Before you start recording, the home screen shows a large heart rate reading in beats per minute (BPM). The screen background takes the color of your current zone. A large **Start workout** button is the main action. **History** opens the list of saved workouts. **Settings** opens your zone boundaries, colors and optional rider profile.
 3. **Start the workout.** Home keeps the pulse dial, strap panel and navigation in place. Recording continues while another app is in front or the screen is off. Enable the optional overlay to see BPM over the navigator. [Overlay controls](#see-your-pulse-over-a-map)
 4. **Pause, then resume or finish.** Home keeps showing live BPM during **Pause** and freezes the active timer. **Resume** continues recording into the same workout. **Finish** ends the workout and opens its results. A lost signal leaves the timer running during recording. The overlay shows a dash on a black background until fresh readings return.
 5. **Review the results and choose Save or Discard.** See the heart rate timeline, the zones reached and time in each zone before deciding. **Save** adds the workout to History in the local database. **Discard** removes the draft and its readings.
 
 ## Zone colors
 
-Open **Zone settings** on Home. The table shows each zone's color, start and end. Enter the starting BPM of zones 2 through 5. The previous row's end updates as you type. Zone 1 starts at zero, and the ∞ symbol marks zone 5's open end.
+Open **Settings** on Home. The table shows each zone's color, start and end. Enter the starting BPM of zones 2 through 5. The previous row's end updates as you type. Zone 1 starts at zero, and the ∞ symbol marks zone 5's open end.
 
 To fill in all four starts at once, open **Calculate thresholds** below the table. Enter a known maximum heart rate or an adult age, then tap **Apply to draft**. For age, the app estimates maximum heart rate using `208 − 0.7 × age`. It calculates thresholds at 60%, 70%, 80% and 90% of the maximum and keeps the colors you picked. For example, a maximum of 180 gives thresholds of 108, 126, 144 and 162 BPM. Exactly 126 BPM belongs to zone 3. [Tanaka study](https://pubmed.ncbi.nlm.nih.gov/11153730/) · [Five-zone percentages](https://support.polar.com/e_manuals/polar-360/polar-360-flow-user-manual-english/heart-rate-zones.htm)
 
@@ -64,7 +64,13 @@ The default palette runs from the lowest to the highest intensity.
 | --- | --- | --- | --- | --- | --- |
 | Background | Gray | Green | Blue | Orange | Red |
 
-Tap a color to select a swatch or enter a six-digit RGB value. **Save** applies all four boundaries and five colors together. **Cancel** discards your edits. Home stays neutral until the first save. With a fresh reading, Home shows the zone number and fills the screen with its saved color. Before a workout, saving settings updates the dial immediately. During a workout, the dial and overlay use the configuration captured at Start. When the signal expires, Home returns to a neutral background and a dash. Settings survive a restart.
+Tap a color to select a swatch or enter a six-digit RGB value. **Save** applies all four boundaries and five colors together. **Cancel** discards your edits. Home stays neutral until you save your zones. With a fresh reading, Home shows the zone number and fills the screen with its saved color. Before a workout, saving settings updates the dial immediately. During a workout, the dial and overlay use the configuration captured at Start. When the signal expires, Home returns to a neutral background and a dash. Settings survive a restart.
+
+## Estimated calories
+
+In **Settings**, scroll below the zones to **Rider profile**. Enter your sex, age in whole years (18 or older) and weight in kilograms, then tap **Save**. You can save a profile with the zones section empty. Each new ride captures the profile at Start, so its results reflect the weight you entered for that ride. To turn estimates off for future rides, tap **Clear profile** and **Save**.
+
+**Workout results** shows an estimate of total calories burned, including resting energy, for the portion of active time with usable pulse data. The app uses the Keytel equation for aerobic exercise and adds up the energy between consecutive positive readings less than five seconds apart. Pauses and signal loss break the calculation. The time below the estimate shows how much of the ride contributed a positive estimate. When there is too little data, Results says so. Rides started with an empty profile, including rides saved before this feature, show their usual pulse and time statistics. [Keytel et al., Journal of Sports Sciences](https://pubmed.ncbi.nlm.nih.gov/15966347/)
 
 ## Run the app
 

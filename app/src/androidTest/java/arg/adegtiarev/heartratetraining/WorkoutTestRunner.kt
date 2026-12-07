@@ -8,6 +8,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnitRunner
 import arg.adegtiarev.heartratetraining.data.WorkoutDatabase
 import arg.adegtiarev.heartratetraining.sensor.*
+import arg.adegtiarev.heartratetraining.settings.SettingsRepository
+import arg.adegtiarev.heartratetraining.settings.SettingsState
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.zones.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -38,12 +41,12 @@ class WorkoutTestApplication : HeartRateApplication() {
         }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), SystemClock::elapsedRealtime)
     }
 
-    val fixtureSettings = MutableStateFlow<ZoneSettings>(ZoneSettings.Saved(fixtureZones()))
-    override val zones: ZoneSettingsRepository by lazy {
-        if (!synthetic) super.zones else object : ZoneSettingsRepository {
+    val fixtureSettings = MutableStateFlow<SettingsState>(TrainingSettings(fixtureZones()))
+    override val settings: SettingsRepository by lazy {
+        if (!synthetic) super.settings else object : SettingsRepository {
             override val settings = fixtureSettings
             override fun retry() = Unit
-            override suspend fun save(configuration: ZoneConfiguration) { settings.value = ZoneSettings.Saved(configuration) }
+            override suspend fun save(settings: TrainingSettings) { this.settings.value = settings }
         }
     }
 

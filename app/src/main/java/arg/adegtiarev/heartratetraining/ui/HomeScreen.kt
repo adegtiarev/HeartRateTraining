@@ -38,12 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import arg.adegtiarev.heartratetraining.R
 import arg.adegtiarev.heartratetraining.sensor.*
+import arg.adegtiarev.heartratetraining.settings.SettingsState
 import arg.adegtiarev.heartratetraining.ui.theme.PlexMono
 import arg.adegtiarev.heartratetraining.ui.theme.Rubik
 import arg.adegtiarev.heartratetraining.workout.OverlayPhase
 import arg.adegtiarev.heartratetraining.workout.WorkoutPhase
 import arg.adegtiarev.heartratetraining.zones.HeartRateZone
-import arg.adegtiarev.heartratetraining.zones.ZoneSettings
 
 @Composable
 fun HomeScreen(
@@ -57,8 +57,8 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onDisconnect: () -> Unit,
     onSelect: (Strap) -> Unit,
-    onZoneSettings: () -> Unit,
-    onRetryZones: () -> Unit,
+    onSettings: () -> Unit,
+    onRetrySettings: () -> Unit,
     onWorkoutAction: () -> Unit,
     onHistory: () -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
@@ -89,18 +89,18 @@ fun HomeScreen(
         HomeSensorPanel(state, panel, picker, legacyLocation, openPermissionSettings,
             onPermission, onEnableBluetooth, onEnableLocation, onFind, onRetry, onDisconnect, onSelect)
     }
-    val zoneError = !onRide && (home.settings == ZoneSettings.Invalid || home.settings == ZoneSettings.ReadError)
+    val settingsError = !onRide && (home.settings == SettingsState.Invalid || home.settings == SettingsState.ReadError)
     val workoutControls: @Composable () -> Unit = {
-        if (!picker || workoutPhase != null || workoutError != null || zoneError) Column(
+        if (!picker || workoutPhase != null || workoutError != null || settingsError) Column(
             Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (workoutError != null) {
                 Text(stringResource(workoutError))
                 if (workoutError == R.string.workout_storage_error) RetryButton(onRetryWorkout)
             }
-            if (zoneError) {
+            if (settingsError) {
                 Text(stringResource(R.string.zone_read_error))
-                RetryButton(onRetryZones)
+                RetryButton(onRetrySettings)
             }
             if (!picker || workoutPhase != null) {
                 HomeWorkoutActions(workoutPhase, startEnabled, ink, background, panel, overlay,
@@ -113,7 +113,7 @@ fun HomeScreen(
     val navigation: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeNavButton(R.string.workout_history, R.drawable.ride_history, panel, onHistory, Modifier.weight(1f))
-            HomeNavButton(R.string.zone_settings, R.drawable.ride_settings, panel, onZoneSettings, Modifier.weight(1f))
+            HomeNavButton(R.string.settings_title, R.drawable.ride_settings, panel, onSettings, Modifier.weight(1f))
         }
     }
     val screenOption: @Composable () -> Unit = {

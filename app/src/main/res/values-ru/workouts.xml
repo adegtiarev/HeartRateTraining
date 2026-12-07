@@ -41,6 +41,16 @@
     <string name="workout_gap">Потеря сигнала</string>
     <string name="workout_chart_description">%1$s. %2$s · %3$s</string>
     <string name="workout_duration_label">Активное время %1$s</string>
+    <string name="workout_calories">Расход калорий</string>
+    <plurals name="workout_calories_value">
+        <item quantity="one">≈%1$,d ккал</item>
+        <item quantity="few">≈%1$,d ккал</item>
+        <item quantity="many">≈%1$,d ккал</item>
+        <item quantity="other">≈%1$,d ккал</item>
+    </plurals>
+    <string name="workout_calories_below_one">&lt;1 ккал</string>
+    <string name="workout_calories_coverage">Пульс учтён за %1$s из %2$s активного времени</string>
+    <string name="workout_calories_unavailable">Недостаточно данных пульса для оценки расхода калорий.</string>
     <plurals name="workout_pauses">
         <item quantity="one">%d пауза</item>
         <item quantity="few">%d паузы</item>

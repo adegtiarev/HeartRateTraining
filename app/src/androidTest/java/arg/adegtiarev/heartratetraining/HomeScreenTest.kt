@@ -29,7 +29,7 @@ class HomeScreenTest {
         compose.setContent {
             HeartRateTrainingTheme {
                 HomeScreen(HomeUiState(state.value), legacyLocation = legacyLocation, openPermissionSettings = false,
-                    onZoneSettings = {}, onRetryZones = {}, onWorkoutAction = {}, onHistory = {}, onKeepScreenOnChange = {},
+                    onSettings = {}, onRetrySettings = {}, onWorkoutAction = {}, onHistory = {}, onKeepScreenOnChange = {},
                     onPermission = { state.value = SensorState(access = SensorAccess.Ready) },
                     onEnableBluetooth = {}, onEnableLocation = {}, onRetry = {},
                     onFind = { state.value = state.value.copy(phase = SensorPhase.Scanning,

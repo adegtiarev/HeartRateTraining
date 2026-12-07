@@ -4,6 +4,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.workout.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -21,18 +22,18 @@ class WorkoutHistoryTest {
     private fun text(id: Int, vararg args: Any) = compose.onNodeWithText(app.getString(id, *args))
 
     @After fun restoreFixtureZones() {
-        if (app.synthetic) runBlocking { app.zones.save(fixtureZones()) }
+        if (app.synthetic) runBlocking { app.settings.save(TrainingSettings(fixtureZones())) }
     }
 
     @Test fun opensTwoSavedRidesWithTheirOwnStatisticsAndOriginalColors() {
         assumeTrue(app.synthetic)
         compose.waitUntil(5_000) { !app.recorder.state.value.loading }
-        val long = seed("synthetic-intervals", 1795784400000L, 2220, 137)
+        val long = seed("synthetic-intervals", 1795784400000L, 2220, 137, RiderProfile(Sex.Female, 35, 65.0))
         val short = seed("synthetic-recovery", 1795698000000L, 480, 105)
         runBlocking {
             val changed = arg.adegtiarev.heartratetraining.zones.ZoneConfiguration.create(
                 listOf(70, 80, 90, 100), List(5) { 0xffffff })!!
-            app.zones.save(changed)
+            app.settings.save(TrainingSettings(changed, RiderProfile(Sex.Male, 42, 82.0)))
         }
         text(R.string.workout_history).performScrollTo().performClick()
         for (ride in listOf(long, short)) {
@@ -47,20 +48,22 @@ class WorkoutHistoryTest {
             text(R.string.workout_discard).assertDoesNotExist()
             text(R.string.zone_closed_range, 126, 143).assertExists()
             if (ride == long) {
+                val kcal = ride.calories!!.kcal.roundToInt()
+                compose.onNodeWithText(app.resources.getQuantityString(R.plurals.workout_calories_value, kcal, kcal)).assertExists()
                 val locale = app.resources.configuration.locales[0]
                 text(R.string.workout_less_than, java.text.NumberFormat.getPercentInstance(locale).format(.01)).assertExists()
                 compose.onRoot().captureScreen("workout-results")
-            }
+            } else text(R.string.workout_calories).assertDoesNotExist()
             text(R.string.zone_open_range, 162).performScrollTo().assertIsDisplayed()
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         }
     }
 
-    private fun seed(id: String, start: Long, seconds: Int, baseline: Int): WorkoutResults = runBlocking {
+    private fun seed(id: String, start: Long, seconds: Int, baseline: Int, profile: RiderProfile? = null): WorkoutResults = runBlocking {
         val dao = app.database.workouts()
         app.database.withTransaction {
             if (dao.workout(id) == null) {
-                var ride = Workout(id, start, fixtureZones())
+                var ride = Workout(id, start, fixtureZones(), profile = profile)
                 dao.create(ride)
                 for (second in 0..seconds step 2) {
                     val offset = second * 1000L

@@ -14,11 +14,12 @@ import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import arg.adegtiarev.heartratetraining.overlay.OverlayPlacementStore
 import arg.adegtiarev.heartratetraining.sensor.*
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.workout.*
-import arg.adegtiarev.heartratetraining.zones.ZoneSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.*
@@ -130,7 +131,7 @@ class WorkoutFlowTest {
         fun timer(status: Int) = compose.onNode(SemanticsMatcher.expectValue(
             SemanticsProperties.StateDescription, app.getString(status)))
         fun anchors() = listOf(dial(132), compose.onNodeWithTag("home-sensor-panel"),
-            text(R.string.workout_history), text(R.string.zone_settings)).map { it.fetchSemanticsNode().boundsInRoot }
+            text(R.string.workout_history), text(R.string.settings_title)).map { it.fetchSemanticsNode().boundsInRoot }
         pulse(132)
         await { dial(132).isDisplayed() }
         val original = anchors()
@@ -155,11 +156,11 @@ class WorkoutFlowTest {
         await { runBlocking { dao.events(id).lastOrNull()?.bpm == 133 } }
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         await { text(R.string.workout_pause).isDisplayed() && dial(133).isDisplayed() }
-        click(R.string.zone_settings)
-        await { text(R.string.zone_title).isDisplayed() }
+        click(R.string.settings_title)
+        await { text(R.string.settings_title).isDisplayed() }
         val originalSettings = app.fixtureSettings.value
         try {
-            app.fixtureSettings.value = ZoneSettings.Unconfigured
+            app.fixtureSettings.value = TrainingSettings()
             val notification = app.getSystemService(NotificationManager::class.java).activeNotifications.single {
                 it.notification.channelId == "workout_recording"
             }
@@ -198,10 +199,52 @@ class WorkoutFlowTest {
         click(R.string.workout_pause)
         click(R.string.workout_finish)
         await { text(R.string.workout_no_samples).isDisplayed() }
+        text(R.string.workout_calories).assertDoesNotExist()
         text(R.string.workout_discard).performClick()
         await { app.recorder.state.value.ride == null }
         assertNull(runBlocking { dao.workout(id) })
         assertTrue(runBlocking { dao.events(id).isEmpty() })
+    }
+
+    @Test fun recordsCaloriesWithTheProfileSavedBeforeStartWithoutZones() {
+        val previousSettings = app.fixtureSettings.value
+        try {
+            app.fixtureSettings.value = TrainingSettings()
+            click(R.string.settings_title)
+            click(R.string.profile_male)
+            compose.onNodeWithTag("profile-age").performScrollTo().performTextReplacement("35")
+            compose.onNodeWithTag("profile-weight").performScrollTo().performTextReplacement("75,5")
+            closeSoftKeyboard()
+            text(R.string.zone_save).performClick()
+            val profile = RiderProfile(Sex.Male, 35, 75.5)
+            await { app.fixtureSettings.value == TrainingSettings(profile = profile) && text(R.string.workout_start).isDisplayed() }
+            val id = start()
+            val at = SystemClock.elapsedRealtime()
+            fun sample(time: Long) = check(app.packets.tryEmit(
+                SensorEvent.Measurement(HeartRateMeasurement.Pulse(135), time)))
+            sample(at)
+            await { count(id) == 1 && SystemClock.elapsedRealtime() >= at + 1000 }
+            sample(at + 1000)
+            await { count(id) == 2 }
+            click(R.string.workout_pause)
+            click(R.string.settings_title)
+            click(R.string.profile_clear)
+            text(R.string.zone_save).performClick()
+            await { app.fixtureSettings.value == TrainingSettings() && text(R.string.workout_finish).isDisplayed() }
+            click(R.string.workout_finish)
+            await { text(R.string.workout_calories_below_one).isDisplayed() }
+            text(R.string.zone_save).performClick()
+            await { app.recorder.state.value.savedId == id && text(R.string.workout_history).isDisplayed() }
+            val description = app.getString(R.string.workout_avg_short, app.getString(R.string.workout_bpm, 135))
+            compose.onNodeWithContentDescription(description).performClick()
+            await { text(R.string.workout_calories_below_one).isDisplayed() }
+            val result = runBlocking { app.library.results(id)!! }
+            assertEquals(profile, result.ride.profile)
+            assertNull(result.ride.zones)
+            assertEquals(1000L, result.calories!!.observedMs)
+        } finally {
+            app.fixtureSettings.value = previousSettings
+        }
     }
 
     @Test fun captureForSystemStop() {

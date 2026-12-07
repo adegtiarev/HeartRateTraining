@@ -12,11 +12,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import arg.adegtiarev.heartratetraining.sensor.*
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.ui.*
 import arg.adegtiarev.heartratetraining.ui.theme.HeartRateTrainingTheme
 import arg.adegtiarev.heartratetraining.workout.HistoryRide
 import arg.adegtiarev.heartratetraining.zones.ZoneConfiguration
-import arg.adegtiarev.heartratetraining.zones.ZoneSettings
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.*
@@ -50,9 +50,9 @@ class HomeHistoryLayoutTest {
             var keepScreenOn by remember { mutableStateOf(false) }
             HeartRateTrainingTheme {
                 if (history) HistoryScreen(WorkoutLoad.Ready(rides), { opened = it }, { history = false }, {})
-                else HomeScreen(HomeUiState(sensor, ZoneSettings.Saved(config), keepScreenOn), false, false,
+                else HomeScreen(HomeUiState(sensor, TrainingSettings(config), keepScreenOn), false, false,
                     onPermission = {}, onEnableBluetooth = {}, onEnableLocation = {}, onFind = {}, onRetry = {},
-                    onDisconnect = {}, onSelect = {}, onZoneSettings = {}, onRetryZones = {}, onWorkoutAction = {},
+                    onDisconnect = {}, onSelect = {}, onSettings = {}, onRetrySettings = {}, onWorkoutAction = {},
                     onHistory = { history = true }, onKeepScreenOnChange = { keepScreenOn = it })
             }
         }
@@ -61,7 +61,7 @@ class HomeHistoryLayoutTest {
         val reading = res.getString(R.string.zone_reading, pulse, res.getString(R.string.zone_number, 3))
         val dial = compose.onNodeWithContentDescription(reading).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        val actionIds = listOf(R.string.workout_start, R.string.workout_history, R.string.zone_settings, R.string.disconnect)
+        val actionIds = listOf(R.string.workout_start, R.string.workout_history, R.string.settings_title, R.string.disconnect)
         val actions = actionIds.map { compose.onNodeWithText(res.getString(it)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
         val strap = compose.onNodeWithText("Coospo H9Z").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val checkbox = compose.onNodeWithText(res.getString(R.string.keep_screen_on)).assertIsDisplayed().assertIsOff()

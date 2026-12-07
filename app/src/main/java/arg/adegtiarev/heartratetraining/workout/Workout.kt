@@ -15,6 +15,7 @@ data class Workout(
     val phase: WorkoutPhase = WorkoutPhase.Recording,
     val offsetMs: Long = 0,
     val activeMs: Long = 0,
+    val profile: RiderProfile? = null,
 ) {
     fun advance(offset: Long): Workout {
         val delta = (offset - offsetMs).coerceAtLeast(0)
@@ -26,6 +27,8 @@ data class WorkoutEvent(val offsetMs: Long, val kind: EventKind, val bpm: Int? =
 data class HistoryRide(val id: String, val startedAt: Long, val activeMs: Long, val averageBpm: Double?)
 
 data class TraceBreak(val offsetMs: Long, val endMs: Long, val pause: Boolean)
+data class CalorieEstimate(val kcal: Double, val observedMs: Long)
+
 data class WorkoutResults(
     val ride: Workout,
     val average: Int?,
@@ -34,6 +37,7 @@ data class WorkoutResults(
     val breaks: List<TraceBreak>,
     val zoneMillis: List<Long>,
     val reached: Set<Int>,
+    val calories: CalorieEstimate?,
 )
 
 fun summarizeWorkout(ride: Workout, events: List<WorkoutEvent>): WorkoutResults {
@@ -47,6 +51,8 @@ fun summarizeWorkout(ride: Workout, events: List<WorkoutEvent>): WorkoutResults 
     var samples = 0L
     var total = 0L
     var maximum: Int? = null
+    var kcal = 0.0
+    var observedMs = 0L
 
     fun closeBreak(at: Long) {
         breakStart?.let { if (at > it) breaks += TraceBreak(it, at, paused) }
@@ -78,8 +84,14 @@ fun summarizeWorkout(ride: Workout, events: List<WorkoutEvent>): WorkoutResults 
                 if (last == null || delta >= SensorRepository.FRESH_MS) {
                     if (last != null) breaks += TraceBreak(last.offsetMs, event.offsetMs, false)
                     segments.add(mutableListOf())
-                } else {
-                    ride.zones?.zoneFor(checkNotNull(last.bpm))?.let { zones[it.number - 1] += delta }
+                } else if (delta > 0) {
+                    val lastBpm = checkNotNull(last.bpm)
+                    ride.zones?.zoneFor(lastBpm)?.let { zones[it.number - 1] += delta }
+                    val rate = if (bpm > 0) ride.profile?.estimatedKcalPerMinute(lastBpm) else null
+                    if (rate != null) {
+                        kcal += rate * (delta / 60_000.0)
+                        observedMs += delta
+                    }
                 }
                 segments.last().add(event)
                 previous = event
@@ -92,5 +104,6 @@ fun summarizeWorkout(ride: Workout, events: List<WorkoutEvent>): WorkoutResults 
     }
     closeBreak(ride.offsetMs)
     return WorkoutResults(ride, if (samples > 0) (total.toDouble() / samples).roundToInt() else null,
-        maximum, segments, breaks, zones.toList(), reached)
+        maximum, segments, breaks, zones.toList(), reached,
+        if (observedMs > 0) CalorieEstimate(kcal, observedMs) else null)
 }

@@ -41,6 +41,15 @@
     <string name="workout_gap">Pérdida de señal</string>
     <string name="workout_chart_description">%1$s. %2$s · %3$s</string>
     <string name="workout_duration_label">Tiempo activo %1$s</string>
+    <string name="workout_calories">Calorías estimadas</string>
+    <plurals name="workout_calories_value">
+        <item quantity="one">≈%1$,d kcal</item>
+        <item quantity="many">≈%1$,d kcal</item>
+        <item quantity="other">≈%1$,d kcal</item>
+    </plurals>
+    <string name="workout_calories_below_one">&lt;1 kcal</string>
+    <string name="workout_calories_coverage">Cálculo basado en el pulso durante %1$s de %2$s de tiempo activo</string>
+    <string name="workout_calories_unavailable">Faltan datos de pulso para estimar las calorías.</string>
     <plurals name="workout_pauses">
         <item quantity="one">%d pausa</item>
         <item quantity="many">%d pausas</item>

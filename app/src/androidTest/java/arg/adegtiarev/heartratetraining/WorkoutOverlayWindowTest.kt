@@ -34,9 +34,9 @@ import arg.adegtiarev.heartratetraining.overlay.OverlayPlacementStore
 import arg.adegtiarev.heartratetraining.sensor.HeartRateMeasurement
 import arg.adegtiarev.heartratetraining.sensor.SensorEvent
 import arg.adegtiarev.heartratetraining.sensor.SensorRepository
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.workout.*
 import arg.adegtiarev.heartratetraining.zones.ZoneConfiguration
-import arg.adegtiarev.heartratetraining.zones.ZoneSettings
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -113,7 +113,7 @@ class WorkoutOverlayWindowTest {
                 app.getSharedPreferences("workout_permissions", Context.MODE_PRIVATE).edit().putBoolean("asked_notifications", true).commit()
             } else automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS)
         }
-        runBlocking { app.zones.save(zones) }
+        runBlocking { app.settings.save(TrainingSettings(zones)) }
     }
 
     @After fun restore() {
@@ -127,7 +127,7 @@ class WorkoutOverlayWindowTest {
             }
             waitFor("draft closed") { app.recorder.state.value.ride?.id != id }
         }
-        runBlocking { app.zones.save(fixtureZones()) }
+        runBlocking { app.settings.save(TrainingSettings(fixtureZones())) }
         OverlayPlacementStore(app).save(originalPlacement)
         mode(original)
     }
@@ -410,7 +410,7 @@ class WorkoutOverlayWindowTest {
         val connections = app.connections
         click(R.string.overlay_show)
         expectReading(null)
-        runBlocking { app.zones.save(fixtureZones()) }
+        runBlocking { app.settings.save(TrainingSettings(fixtureZones())) }
         val maps = args.getString("openMaps") == "true"
         openNavigator()
         if (maps && args.getString("captureOverlay") == "true") {
@@ -531,13 +531,13 @@ class WorkoutOverlayWindowTest {
     }
 
     @Test fun unconfiguredRideKeepsItsNeutralWindowWhenPulseGainsADigit() {
-        app.fixtureSettings.value = ZoneSettings.Unconfigured
+        app.fixtureSettings.value = TrainingSettings()
         compose.waitForIdle()
         mode("allow")
         start()
         assertNull(app.recorder.state.value.ride!!.zones)
         click(R.string.overlay_show)
-        runBlocking { app.zones.save(zones) }
+        runBlocking { app.settings.save(TrainingSettings(zones)) }
         openSurface(false)
         pulse(98)
         checkPixels(98, null, Color.BLACK, Color.WHITE)

@@ -30,6 +30,7 @@ import arg.adegtiarev.heartratetraining.R
 import arg.adegtiarev.heartratetraining.workout.WorkoutResults
 import java.text.NumberFormat
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 @Composable
 fun WorkoutResultsScreen(load: WorkoutLoad<WorkoutResults>, pending: Boolean, onBack: () -> Unit,
@@ -48,6 +49,7 @@ fun WorkoutResultsScreen(load: WorkoutLoad<WorkoutResults>, pending: Boolean, on
                     }
                     Text(stringResource(R.string.workout_duration_label, durationText(result.ride.activeMs)),
                         style = MaterialTheme.typography.titleMedium)
+                    if (result.ride.profile != null) CaloriePanel(result)
                     ResultPanel {
                         Text(stringResource(R.string.workout_chart), style = MaterialTheme.typography.titleMedium)
                         if (result.segments.isEmpty()) Text(stringResource(R.string.workout_no_samples))
@@ -67,6 +69,25 @@ fun WorkoutResultsScreen(load: WorkoutLoad<WorkoutResults>, pending: Boolean, on
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CaloriePanel(result: WorkoutResults) {
+    ResultPanel {
+        Text(stringResource(R.string.workout_calories), style = MaterialTheme.typography.titleMedium)
+        val estimate = result.calories
+        if (estimate == null) {
+            Text(stringResource(R.string.workout_calories_unavailable))
+        } else {
+            val kcal = estimate.kcal.roundToInt()
+            val value = if (estimate.kcal < 1) stringResource(R.string.workout_calories_below_one)
+                else pluralStringResource(R.plurals.workout_calories_value, kcal, kcal)
+            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.workout_calories_coverage, durationText(estimate.observedMs),
+                durationText(result.ride.activeMs)), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

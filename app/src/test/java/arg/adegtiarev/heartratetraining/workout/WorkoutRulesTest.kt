@@ -44,4 +44,24 @@ class WorkoutRulesTest {
         assertEquals(0, zero.maximum)
         assertTrue(zero.reached.isEmpty())
     }
+
+    @Test fun caloriesUseObservedDurationAcrossUnevenSamplesWithoutZones() {
+        val events = listOf(pulse(0, 120), pulse(1000, 150), pulse(4000, 180),
+            WorkoutEvent(4100, EventKind.SignalLost), pulse(4500, 140), pulse(9500, 165),
+            WorkoutEvent(9600, EventKind.Pause), pulse(9700, 200), WorkoutEvent(10500, EventKind.Resume),
+            pulse(11000, 135), pulse(14000, 0), pulse(15000, 140), pulse(16000, 140), pulse(16000, 180))
+        val noZones = ride.copy(zones = null).advance(17000)
+        assertNull(summarizeWorkout(noZones, events).calories)
+        // One second at 120 BPM, three at 150 and one at 140.
+        for ((profile, expected) in listOf(RiderProfile(Sex.Male, 35, 75.0) to 1.1245299554,
+            RiderProfile(Sex.Female, 28, 62.5) to 0.7424802820)) {
+            val session = noZones.copy(profile = profile)
+            val estimate = summarizeWorkout(session, events).calories!!
+            assertEquals(5000L, estimate.observedMs)
+            assertEquals(expected, estimate.kcal, 1e-9)
+            assertNull(summarizeWorkout(session, listOf(pulse(0, 135))).calories)
+            assertNull(summarizeWorkout(session, listOf(pulse(0, 35), pulse(1000, 35))).calories)
+            assertNull(summarizeWorkout(session, emptyList()).calories)
+        }
+    }
 }

@@ -6,9 +6,10 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import arg.adegtiarev.heartratetraining.sensor.PulseSample
+import arg.adegtiarev.heartratetraining.settings.SettingsState
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
 import arg.adegtiarev.heartratetraining.ui.opaqueRgb
 import arg.adegtiarev.heartratetraining.ui.rgbText
-import arg.adegtiarev.heartratetraining.zones.ZoneSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -22,7 +23,7 @@ class LiveZoneHardwareTest {
     private val app get() = compose.activity.application as HeartRateApplication
     private fun label(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun click(id: Int) = compose.onNodeWithText(label(id)).performClick()
-    private fun stored() = runBlocking { app.zones.settings.first { it != ZoneSettings.Loading } }
+    private fun stored() = runBlocking { app.settings.settings.first { it != SettingsState.Loading } }
 
     private fun liveSample(after: Long = -1): PulseSample {
         compose.waitUntil(timeoutMillis = 35_000) { (app.sensors.state.value.sample?.receivedAtMs ?: -1) > after }
@@ -35,13 +36,13 @@ class LiveZoneHardwareTest {
 
     private fun saveAndWaitForHome() {
         compose.onNodeWithText(label(R.string.zone_save)).assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
-        val homeAction = hasText(label(R.string.zone_settings))
+        val homeAction = hasText(label(R.string.settings_title)) and hasClickAction()
         compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodes(homeAction).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun setFirstColor(rgb: Int) {
-        val config = (stored() as ZoneSettings.Saved).configuration
-        click(R.string.zone_settings)
+        val config = checkNotNull((stored() as TrainingSettings).zones)
+        click(R.string.settings_title)
         val description = label(R.string.zone_color_description, 1, "#" + rgbText(config.colors.first()))
         compose.onNodeWithContentDescription(description).performScrollTo().performClick()
         compose.onNodeWithTag("rgb-1").performScrollTo().performTextReplacement(rgbText(rgb))
@@ -57,7 +58,7 @@ class LiveZoneHardwareTest {
         compose.onNode(hasContentDescription(name, substring = true)).assertIsDisplayed()
         val pixels = compose.onRoot().captureToImage().toPixelMap()
         assertEquals(opaqueRgb(rgb), pixels[2, pixels.height / 2])
-        val config = (stored() as ZoneSettings.Saved).configuration
+        val config = checkNotNull((stored() as TrainingSettings).zones)
         assertEquals(rgb, config.colors[zone - 1])
     }
 
@@ -67,14 +68,14 @@ class LiveZoneHardwareTest {
         when (stage) {
             "configure" -> {
                 val before = liveSample()
-                click(R.string.zone_settings)
+                click(R.string.settings_title)
                 listOf((before.bpm - 20).coerceAtLeast(1), before.bpm + 45, before.bpm + 65, before.bpm + 85)
                     .forEachIndexed { index, bpm -> editStart(index + 2, bpm) }
                 saveAndWaitForHome()
                 val current = liveSample(before.receivedAtMs)
-                val saved = (stored() as ZoneSettings.Saved).configuration
+                val saved = checkNotNull((stored() as TrainingSettings).zones)
                 checkHome(2, saved.colors[1])
-                click(R.string.zone_settings)
+                click(R.string.settings_title)
                 editStart(2, (current.bpm + 25).coerceAtMost(saved.thresholds[1] - 1))
                 saveAndWaitForHome()
                 liveSample(current.receivedAtMs)

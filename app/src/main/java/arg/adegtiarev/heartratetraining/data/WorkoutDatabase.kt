@@ -28,6 +28,17 @@ class ZoneSnapshotConverter {
     }
 }
 
+class RiderProfileConverter {
+    @TypeConverter fun encode(profile: RiderProfile?): String? = profile?.let {
+        "${it.sex.name},${it.ageYears},${it.weightKg}"
+    }
+
+    @TypeConverter fun decode(text: String?): RiderProfile? = text?.let {
+        val (sex, age, weight) = it.split(',')
+        RiderProfile(Sex.valueOf(sex), age.toInt(), weight.toDouble())
+    }
+}
+
 @Dao
 @RewriteQueriesToDropUnusedColumns
 abstract class WorkoutDao {
@@ -71,8 +82,9 @@ abstract class WorkoutDao {
     }
 }
 
-@Database(entities = [StoredWorkout::class, StoredEvent::class], version = 1)
-@TypeConverters(ZoneSnapshotConverter::class)
+@Database(entities = [StoredWorkout::class, StoredEvent::class], version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)])
+@TypeConverters(ZoneSnapshotConverter::class, RiderProfileConverter::class)
 abstract class WorkoutDatabase : RoomDatabase() {
     abstract fun workouts(): WorkoutDao
 }

@@ -7,9 +7,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.platform.app.InstrumentationRegistry
-import arg.adegtiarev.heartratetraining.settings.DataStoreZoneSettings
+import arg.adegtiarev.heartratetraining.settings.DataStoreTrainingSettings
+import arg.adegtiarev.heartratetraining.settings.SettingsState
+import arg.adegtiarev.heartratetraining.settings.TrainingSettings
+import arg.adegtiarev.heartratetraining.workout.RiderProfile
+import arg.adegtiarev.heartratetraining.workout.Sex
 import arg.adegtiarev.heartratetraining.zones.ZoneConfiguration
-import arg.adegtiarev.heartratetraining.zones.ZoneSettings
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.*
@@ -35,62 +38,78 @@ class ZoneDataStoreTest {
         }
     }
 
-    private suspend fun DataStoreZoneSettings.loaded() = settings.first { it != ZoneSettings.Loading }
+    private suspend fun DataStoreTrainingSettings.loaded() = settings.first { it != SettingsState.Loading }
 
     @Test fun twoEditsAndTwoReopensPreserveEveryField() = runBlocking {
         withStore {
-            val repo = DataStoreZoneSettings(it)
-            assertEquals(ZoneSettings.Unconfigured, repo.loaded())
-            repo.save(a)
+            val repo = DataStoreTrainingSettings(it)
+            assertEquals(TrainingSettings(), repo.loaded())
+            repo.save(TrainingSettings(a))
         }
         withStore {
-            val repo = DataStoreZoneSettings(it)
-            assertEquals(ZoneSettings.Saved(a), repo.loaded())
-            repo.save(b)
+            val repo = DataStoreTrainingSettings(it)
+            assertEquals(TrainingSettings(a), repo.loaded())
+            repo.save(TrainingSettings(b))
         }
-        repeat(2) { withStore { assertEquals(ZoneSettings.Saved(b), DataStoreZoneSettings(it).loaded()) } }
+        repeat(2) { withStore { assertEquals(TrainingSettings(b), DataStoreTrainingSettings(it).loaded()) } }
+    }
+
+    @Test fun profilePersistsIndependentlyOfTheZoneConfiguration() = runBlocking {
+        val profile = RiderProfile(Sex.Female, 34, 63.5)
+        withStore { DataStoreTrainingSettings(it).save(TrainingSettings(profile = profile)) }
+        withStore {
+            val repo = DataStoreTrainingSettings(it)
+            assertEquals(TrainingSettings(profile = profile), repo.loaded())
+            repo.save(TrainingSettings(a, profile))
+        }
+        withStore {
+            val repo = DataStoreTrainingSettings(it)
+            assertEquals(TrainingSettings(a, profile), repo.loaded())
+            repo.save(TrainingSettings(a))
+        }
+        withStore { assertEquals(TrainingSettings(a), DataStoreTrainingSettings(it).loaded()) }
     }
 
     @Test fun incompleteWrongTypeAndOutOfOrderValuesStayInvalidUntilExplicitSave() = runBlocking {
         withStore { store ->
-            val repo = DataStoreZoneSettings(store)
+            val repo = DataStoreTrainingSettings(store)
             store.edit { it[intPreferencesKey("version")] = 1 }
-            assertEquals(ZoneSettings.Invalid, repo.loaded())
-            repo.save(a)
+            assertEquals(SettingsState.Invalid, repo.loaded())
+            repo.save(TrainingSettings(a))
             store.edit { it[stringPreferencesKey("zone_2_start")] = "broken" }
-            assertEquals(ZoneSettings.Invalid, repo.loaded())
-            repo.save(a)
+            assertEquals(SettingsState.Invalid, repo.loaded())
+            repo.save(TrainingSettings(a))
             store.edit { it[intPreferencesKey("zone_3_start")] = 99 }
-            assertEquals(ZoneSettings.Invalid, repo.loaded())
-            repo.save(b)
-            assertEquals(ZoneSettings.Saved(b), repo.loaded())
+            assertEquals(SettingsState.Invalid, repo.loaded())
+            repo.save(TrainingSettings(b))
+            assertEquals(TrainingSettings(b), repo.loaded())
         }
     }
 
     @Test fun unreadableFileIsReportedAndCanBeRetried() = runBlocking {
         file.writeBytes(byteArrayOf(0xFF.toByte(), 0xFF.toByte()))
         withStore {
-            val repo = DataStoreZoneSettings(it)
-            assertEquals(ZoneSettings.ReadError, repo.loaded())
+            val repo = DataStoreTrainingSettings(it)
+            assertEquals(SettingsState.ReadError, repo.loaded())
             // Simulate the unreadable file becoming available again in this isolated store.
             file.delete()
             repo.retry()
-            assertEquals(ZoneSettings.Unconfigured, repo.loaded())
+            assertEquals(TrainingSettings(), repo.loaded())
         }
     }
 
     @Test fun aFailedDiskWriteCanBeRetriedWithTheCompleteConfiguration() = runBlocking {
         val parent = folder.newFile("unavailable-directory")
         withStore(File(parent, "zones.preferences_pb")) {
-            val repo = DataStoreZoneSettings(it)
+            val repo = DataStoreTrainingSettings(it)
             try {
-                repo.save(b)
+                repo.save(TrainingSettings(b))
                 fail("Writing below a regular file must fail")
             } catch (_: IOException) {
                 check(parent.delete() && parent.mkdir())
             }
-            repo.save(b)
-            assertEquals(ZoneSettings.Saved(b), repo.loaded())
+            repo.save(TrainingSettings(b))
+            assertEquals(TrainingSettings(b), repo.loaded())
         }
     }
 }

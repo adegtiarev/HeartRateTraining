@@ -3,7 +3,7 @@
     <string name="zone_column_from">Desde (lpm)</string>
     <string name="zone_column_to">Hasta (lpm)</string>
     <string name="zone_unlimited">Sin límite superior</string>
-    <string name="zone_settings">Ajustes de zonas</string>
+    <string name="settings_title">Ajustes</string>
     <string name="zone_title">Zonas de frecuencia cardíaca</string>
     <string name="zone_number">Zona %1$d</string>
     <string name="zone_reading">%1$s · %2$s</string>
@@ -35,12 +35,23 @@
     <string name="zone_apply_calculation">Aplicar al borrador</string>
     <string name="zone_save">Guardar</string>
     <string name="zone_saving">Guardando…</string>
-    <string name="zone_loading">Cargando zonas…</string>
-    <string name="zone_read_error">No se pudieron leer las zonas guardadas.</string>
-    <string name="zone_replace">Volver a definir las zonas</string>
-    <string name="zone_save_error">No se pudieron guardar las zonas. Se conservan tus cambios.</string>
+    <string name="zone_loading">Cargando ajustes…</string>
+    <string name="zone_read_error">No se pudieron leer los ajustes guardados.</string>
+    <string name="zone_replace">Volver a configurar</string>
+    <string name="zone_save_error">No se pudieron guardar los ajustes. Se conservan tus cambios.</string>
     <string name="zone_form_error">Revisa los campos señalados.</string>
-    <string name="zone_discard_title">¿Descartar los cambios en las zonas?</string>
+    <string name="zone_discard_title">¿Descartar los cambios en los ajustes?</string>
     <string name="zone_discard">Descartar</string>
     <string name="zone_keep_editing">Seguir editando</string>
+    <string name="profile_title">Perfil del ciclista</string>
+    <string name="profile_explanation">Completa estos datos opcionales para estimar el gasto calórico total en tus próximos entrenamientos.</string>
+    <string name="profile_sex">Sexo</string>
+    <string name="profile_male">Masculino</string>
+    <string name="profile_female">Femenino</string>
+    <string name="profile_age">Edad (años)</string>
+    <string name="profile_weight">Peso (kg)</string>
+    <string name="profile_clear">Borrar perfil</string>
+    <string name="profile_sex_error">Selecciona el sexo para calcular las calorías.</string>
+    <string name="profile_age_error">Introduce tu edad en años cumplidos a partir de los 18.</string>
+    <string name="profile_weight_error">Introduce un peso mayor que cero en kilogramos.</string>
 </resources>
