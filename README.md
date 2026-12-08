@@ -38,7 +38,9 @@ In portrait, the History card shows the two measurements below the start date an
 
 Start a workout on Home and tap **Show overlay**. The first time, tap **Open settings** and allow the app to display over other apps. If Android shows a list, select Heart Rate Training. Return to Home, then open your navigator. The circular dial shows live BPM in the same bold digits as Home. A thin rim frames the current zone's color. TalkBack can read the BPM and zone together. [See the dial over Google Maps](docs/screenshots/workout-overlay.png)
 
-The window first opens in the upper-right corner with large digits. Drag it with one finger to leave your map controls clear. Start with two fingertips on the window and spread them to enlarge the window and digits, or pinch them together to make both smaller. The app remembers the position and size when you hide the window, start another workout or restart the app. Rotating the phone keeps the window in the same relative part of the screen.
+The window first opens in the upper-right corner with large digits. Drag it with one finger to leave your map controls clear. Double-tap to enlarge the dial and its digits by 10%, up to half the available screen width. Further double-taps leave the size as it is. Spread two fingers on the dial to enlarge it beyond that limit if space allows, or pinch to shrink it. The app remembers the position and size when you hide the window, start another workout or restart the app. Rotating the phone keeps the window in the same relative part of the screen.
+
+Touch and hold the dial over your navigator to bring the current workout to the foreground. Recording continues until you tap **Pause**. If the ride is already paused, **Resume** and **Finish** are available.
 
 If the ride began with unconfigured zones, the digits appear on black. A white dash on black means the app is waiting for a fresh reading. The window keeps showing live pulse during Pause. To hide it, open Home and tap **Hide overlay**. Recording continues. **Finish** removes the window, and each new ride starts with it hidden.
 

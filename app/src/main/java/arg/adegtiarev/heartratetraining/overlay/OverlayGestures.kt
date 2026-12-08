@@ -1,6 +1,8 @@
 package arg.adegtiarev.heartratetraining.overlay
 
 import android.graphics.Rect
+import android.os.SystemClock
+import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import kotlin.math.hypot
@@ -19,34 +21,65 @@ internal class OverlayGestures(private val view: PulseWindowText) {
     private val initialBounds = Rect()
     private val location = IntArray(2)
     private var changed = false
+    private var trackingTap = false
+    private var longPressed = false
+    private val taps = GestureDetector(view.context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
 
-    /** Returns true for a completed tap. */
+        override fun onDoubleTapEvent(e: MotionEvent) = e.actionMasked == MotionEvent.ACTION_UP && !longPressed
+
+        override fun onLongPress(e: MotionEvent) {
+            longPressed = true
+            view.performLongClick()
+        }
+    })
+
+    /** Returns true on the up event that completes a double tap. */
     fun onTouch(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                changed = false
+                trackingTap = true
+                longPressed = false
                 anchor(event)
             }
-            MotionEvent.ACTION_POINTER_DOWN -> anchor(event)
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                cancelTaps()
+                anchor(event)
+            }
             MotionEvent.ACTION_MOVE -> move(event)
             MotionEvent.ACTION_POINTER_UP -> {
                 move(event)
                 anchor(event, event.actionIndex)
             }
-            MotionEvent.ACTION_UP -> {
-                move(event)
-                val tap = !changed
-                finish()
-                return tap
+            MotionEvent.ACTION_UP -> move(event)
+            MotionEvent.ACTION_CANCEL -> {
+                cancel()
+                return false
             }
-            MotionEvent.ACTION_CANCEL -> finish()
         }
-        return false
+        val handled = trackingTap && taps.onTouchEvent(event)
+        if (event.actionMasked != MotionEvent.ACTION_UP) return false
+        finish()
+        return handled
     }
 
-    fun finish() {
+    fun cancel() {
+        cancelTaps()
+        finish()
+    }
+
+    private fun cancelTaps() {
+        val now = SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+        taps.onTouchEvent(cancel)
+        cancel.recycle()
+        trackingTap = false
+    }
+
+    private fun finish() {
         if (changed) view.savePlacement()
         changed = false
+        trackingTap = false
         firstId = -1
         secondId = -1
     }
@@ -59,7 +92,7 @@ internal class OverlayGestures(private val view: PulseWindowText) {
         startX = (event.getRawX(first) + event.getRawX(second)) / 2
         startY = (event.getRawY(first) + event.getRawY(second)) / 2
         startSpan = span(event, first, second)
-        startScale = view.placement.scale
+        startScale = view.visibleScale
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             view.getLocationOnScreen(location)
             initialBounds.set(location[0], location[1], location[0] + view.width, location[1] + view.height)
@@ -72,6 +105,7 @@ internal class OverlayGestures(private val view: PulseWindowText) {
     }
 
     private fun move(event: MotionEvent) {
+        if (longPressed) return
         val first = event.findPointerIndex(firstId)
         val second = event.findPointerIndex(secondId)
         if (first < 0 || second < 0) return
@@ -79,8 +113,9 @@ internal class OverlayGestures(private val view: PulseWindowText) {
         val y = (event.getRawY(first) + event.getRawY(second)) / 2
         val span = span(event, first, second)
         if (!changed && hypot(x - startX, y - startY) < slop && kotlin.math.abs(span - startSpan) < slop) return
+        if (trackingTap) cancelTaps()
         changed = true
-        if (startSpan > 0f) view.resize((startScale * span / startSpan).coerceIn(OverlayPlacement.MIN_SCALE, OverlayPlacement.MAX_SCALE))
+        if (startSpan > 0f) view.resize(startScale * span / startSpan)
         view.moveOnScreen(x - pivotX * view.params.width, y - pivotY * view.params.height)
     }
 

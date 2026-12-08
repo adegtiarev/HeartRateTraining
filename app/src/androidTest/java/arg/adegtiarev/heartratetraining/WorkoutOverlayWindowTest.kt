@@ -19,6 +19,7 @@ import android.view.Display
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.WindowMetrics
@@ -27,6 +28,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import arg.adegtiarev.heartratetraining.overlay.WorkoutOverlayWindow
 import arg.adegtiarev.heartratetraining.overlay.OverlayPlacement
@@ -279,21 +281,121 @@ class WorkoutOverlayWindowTest {
         return bounds
     }
 
-    private fun drag(from: Rect, toX: Int, toY: Int) {
+    private fun drag(from: Rect, toX: Int, toY: Int, holdAtEnd: Boolean = false) {
         val down = SystemClock.uptimeMillis()
         fun send(action: Int, fraction: Float) {
             val x = from.exactCenterX() + (toX - from.exactCenterX()) * fraction
             val y = from.exactCenterY() + (toY - from.exactCenterY()) * fraction
-            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+            touch(down, action, x, y)
         }
         send(MotionEvent.ACTION_DOWN, 0f)
         for (step in 1..10) {
             SystemClock.sleep(25)
             send(MotionEvent.ACTION_MOVE, step / 10f)
         }
+        if (holdAtEnd) SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 100L)
         send(MotionEvent.ACTION_UP, 1f)
+    }
+
+    private fun touch(down: Long, action: Int, x: Float, y: Float) {
+        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+    }
+
+    private fun tap(dial: Rect) {
+        val down = SystemClock.uptimeMillis()
+        touch(down, MotionEvent.ACTION_DOWN, dial.exactCenterX(), dial.exactCenterY())
+        touch(down, MotionEvent.ACTION_UP, dial.exactCenterX(), dial.exactCenterY())
+    }
+
+    private fun doubleTap(dial: Rect) {
+        tap(dial)
+        SystemClock.sleep(ViewConfiguration.getDoubleTapTimeout() / 3L)
+        tap(dial)
+    }
+
+    @Test fun doubleTapGrowsToHalfWidthAndPinchCanCrossThatLimit() {
+        mode("allow")
+        val store = OverlayPlacementStore(app)
+        store.save(OverlayPlacement(horizontal = 0.5f, vertical = 0.5f, scale = 1f))
+        start()
+        click(R.string.overlay_show)
+        openNavigator()
+        var dial = awaitBounds("initial dial") { true }
+        tap(dial)
+        SystemClock.sleep(ViewConfiguration.getDoubleTapTimeout() / 3L)
+        val initialSpan = dial.width() / 3f
+        automation.pinch(dial, initialSpan, initialSpan)
+        assertEquals(dial, awaitBounds("a second finger cancels the pending double-tap") { true })
+        val frame = compose.runOnUiThread {
+            val view = WindowInspector.getGlobalWindowViews().single { it.id == R.id.overlay_pulse }
+            Rect().also(view::getWindowVisibleDisplayFrame)
+        }
+        val margin = (8 * app.resources.displayMetrics.density).roundToInt()
+        val fit = minOf(frame.width(), frame.height()) - 2 * margin
+        val cap = minOf(frame.width() / 2, fit)
+        val centerX = dial.exactCenterX()
+        val centerY = dial.exactCenterY()
+        while (dial.width() < cap) {
+            val expected = minOf((dial.width() * 1.1f).roundToInt(), cap)
+            doubleTap(dial)
+            dial = awaitBounds("double-tap grows to $expected px") { it.width() == expected }
+            assertEquals(expected, dial.height())
+            assertEquals(centerX, dial.exactCenterX(), 1f)
+            assertEquals(centerY, dial.exactCenterY(), 1f)
+        }
+        fun assertDoubleTapIgnored() {
+            val saved = store.read()
+            doubleTap(dial)
+            assertEquals(dial, awaitBounds("dial stays at its chosen size") { true })
+            assertEquals(saved, store.read())
+        }
+        assertDoubleTapIgnored()
+        if (fit > cap) {
+            val span = dial.width() / 3f
+            automation.pinch(dial, span, span * 1.25f)
+            dial = awaitBounds("two fingers enlarge the dial past half width") { it.width() > cap }
+            assertDoubleTapIgnored()
+        }
+        val span = dial.width() / 3f
+        automation.pinch(dial, span, span / 2)
+        dial = awaitBounds("pinch below the double-tap limit") { it.width() < cap }
+        val expected = (dial.width() * 1.1f).roundToInt()
+        doubleTap(dial)
+        dial = awaitBounds("double-tap works again after pinching") { it.width() == expected }
+        assertNotEquals(Lifecycle.State.RESUMED, compose.activityRule.scenario.state)
+        returnToWorkout()
+        click(R.string.overlay_hide)
+        waitFor("hidden") { windows().isEmpty() }
+        click(R.string.overlay_show)
+        assertEquals(dial, awaitBounds("restored double-tap size") { true })
+    }
+
+    @Test fun longPressReturnsToTheSameWorkoutFromTheNavigator() {
+        mode("allow")
+        start()
+        click(R.string.overlay_show)
+        val saved = OverlayPlacementStore(app).read()
+        for (phase in listOf(WorkoutPhase.Recording, WorkoutPhase.Paused)) {
+            click(R.string.workout_history)
+            openNavigator()
+            val dial = awaitBounds("dial over navigator") { true }
+            val down = SystemClock.uptimeMillis()
+            touch(down, MotionEvent.ACTION_DOWN, dial.exactCenterX(), dial.exactCenterY())
+            try {
+                waitFor("original workout activity in front while the finger is still down") {
+                    compose.activityRule.scenario.state == Lifecycle.State.RESUMED
+                }
+            } finally {
+                touch(down, MotionEvent.ACTION_UP, dial.exactCenterX(), dial.exactCenterY())
+            }
+            assertEquals(rideId, app.recorder.state.value.ride?.id)
+            assertEquals(phase, app.recorder.state.value.ride?.phase)
+            assertEquals(saved, OverlayPlacementStore(app).read())
+            click(if (phase == WorkoutPhase.Recording) R.string.workout_pause else R.string.workout_finish)
+        }
+        waitFor("finished from the returned workout") { button(R.string.workout_average).isDisplayed() && windows().isEmpty() }
     }
 
     private fun digitBounds(badge: Rect): Rect {
@@ -331,8 +433,12 @@ class WorkoutOverlayWindowTest {
         val targetX = screen.width() / 2
         val targetY = screen.height() * 11 / 20
         fun atTarget(bounds: Rect) = abs(bounds.exactCenterX() - targetX) <= 5 && abs(bounds.exactCenterY() - targetY) <= 5
-        drag(initial, targetX, targetY)
+        tap(initial)
+        SystemClock.sleep(ViewConfiguration.getDoubleTapTimeout() / 3L)
+        drag(initial, targetX, targetY, holdAtEnd = true)
         val moved = awaitBounds("drag ended at ($targetX, $targetY)", ::atTarget)
+        assertEquals(initial.width(), moved.width())
+        assertNotEquals(Lifecycle.State.RESUMED, compose.activityRule.scenario.state)
         val span = moved.width() * 0.5f
         automation.pinch(moved, span, span / 2)
         val small = awaitBounds("pinch halved the window around its midpoint") {

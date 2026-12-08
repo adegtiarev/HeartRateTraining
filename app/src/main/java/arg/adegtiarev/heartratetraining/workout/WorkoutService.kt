@@ -65,9 +65,7 @@ class WorkoutService : Service() {
     private var watch: Job? = null
 
     private fun notification(paused: Boolean): Notification {
-        val intent = Intent(this, MainActivity::class.java).setAction(OPEN_WORKOUT)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val open = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(this, 0, openWorkoutIntent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_workout_heart)
             .setContentTitle(getString(if (paused) R.string.workout_paused else R.string.workout_recording))
             .setContentText(getString(R.string.workout_notification_open)).setOnlyAlertOnce(true)
@@ -102,6 +100,10 @@ class WorkoutService : Service() {
 
     companion object {
         const val OPEN_WORKOUT = "arg.adegtiarev.heartratetraining.OPEN_WORKOUT"
+        internal fun openWorkoutIntent(context: Context) = Intent(context, MainActivity::class.java)
+            .setAction(OPEN_WORKOUT)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
         private const val CHANNEL = "workout_recording"
         private const val NOTIFICATION = 71
     }

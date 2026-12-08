@@ -2,13 +2,11 @@ package arg.adegtiarev.heartratetraining.overlay
 
 import android.content.Context
 import androidx.core.content.edit
-import kotlin.math.roundToInt
 
 /** Fractions of the distance the whole badge can travel inside the usable display. */
 internal data class OverlayPlacement(val horizontal: Float = 1f, val vertical: Float = 0f, val scale: Float = 2f) {
     companion object {
         const val MIN_SCALE = 0.75f
-        const val MAX_SCALE = 3f
     }
 }
 
@@ -22,7 +20,7 @@ internal class OverlayPlacementStore(context: Context) {
         return OverlayPlacement(
             horizontal = number("horizontal", defaults.horizontal, 0f, 1f),
             vertical = number("vertical", defaults.vertical, 0f, 1f),
-            scale = number("scale", defaults.scale, OverlayPlacement.MIN_SCALE, OverlayPlacement.MAX_SCALE),
+            scale = number("scale", defaults.scale, OverlayPlacement.MIN_SCALE, Float.MAX_VALUE),
         )
     }
 
@@ -37,7 +35,7 @@ internal class OverlayPlacementStore(context: Context) {
 
 internal class OverlayTravel(displaySize: Int, windowSize: Int, private val margin: Int) {
     private val distance = (displaySize - windowSize - 2 * margin).coerceAtLeast(0)
-    fun offset(fraction: Float) = margin + (distance * fraction).roundToInt()
+    fun offset(fraction: Float) = margin + distance * fraction
     fun fraction(offset: Float, previous: Float) =
         if (distance == 0) previous else ((offset - margin) / distance).coerceIn(0f, 1f)
 }

@@ -50,7 +50,7 @@ fun HeartRateScreens(
     onStartWorkout: (TrainingSettings) -> Unit,
     onShowOverlay: (String) -> Unit,
     onOverlaySettings: (String) -> Unit,
-    notificationVisit: Int = 0,
+    openWorkoutRequest: Int = 0,
     explainNotifications: Boolean = false,
 ) {
     val state by home.state.collectAsStateWithLifecycle()
@@ -63,8 +63,8 @@ fun HeartRateScreens(
         while (backStack.size > 1) backStack.removeLastOrNull()
     }
     val review = ride?.phase == WorkoutPhase.Review
-    LaunchedEffect(notificationVisit) {
-        if (notificationVisit > 0) {
+    LaunchedEffect(openWorkoutRequest) {
+        if (openWorkoutRequest > 0) {
             returnHome()
             if (ride?.phase == WorkoutPhase.Review) backStack.add(ResultsRoute(ride.id, true))
         }

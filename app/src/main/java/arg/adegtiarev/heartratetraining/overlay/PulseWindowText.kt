@@ -2,6 +2,7 @@ package arg.adegtiarev.heartratetraining.overlay
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Point
@@ -18,6 +19,8 @@ import android.view.WindowManager
 import android.widget.TextView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import arg.adegtiarev.heartratetraining.R
 import arg.adegtiarev.heartratetraining.ui.BatteryAlertPhase
 import arg.adegtiarev.heartratetraining.ui.contrastingText
@@ -25,7 +28,6 @@ import arg.adegtiarev.heartratetraining.ui.opaqueRgb
 import arg.adegtiarev.heartratetraining.ui.pulseDescription
 import arg.adegtiarev.heartratetraining.ui.pulseNumber
 import arg.adegtiarev.heartratetraining.workout.WorkoutReading
-import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -37,8 +39,7 @@ internal class PulseWindowText(context: Context) : TextView(context) {
     var onWindowFailure: (() -> Unit)? = null
     private val manager = context.getSystemService(WindowManager::class.java)
     private val store = OverlayPlacementStore(context)
-    var placement = store.read()
-        private set
+    private var placement = store.read()
     val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -58,7 +59,11 @@ internal class PulseWindowText(context: Context) : TextView(context) {
     private val usable = Rect()
     private val lastBounds = Rect()
     private val margin get() = dp(8f)
-    private val rimWidth get() = dp(2f * placement.scale).coerceAtLeast(1)
+    private val baseTextSize get() = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 30f, resources.displayMetrics)
+    private var baseDiameter = 1f
+    private val maxDiameter get() = (minOf(usable.width(), usable.height()) - 2 * margin).coerceAtLeast(1)
+    val visibleScale get() = placement.scale.coerceAtMost(maxDiameter / baseDiameter)
+    private val rimWidth get() = dp(2f * visibleScale).coerceAtLeast(1)
     private val horizontal get() = OverlayTravel(usable.width(), params.width, margin)
     private val vertical get() = OverlayTravel(usable.height(), params.height, margin)
 
@@ -68,6 +73,7 @@ internal class PulseWindowText(context: Context) : TextView(context) {
         typeface = resources.getFont(R.font.ibm_plex_mono_bold)
         includeFontPadding = false
         setSingleLine()
+        isClickable = true
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         background = surface
         refreshConfiguration()
@@ -97,7 +103,14 @@ internal class PulseWindowText(context: Context) : TextView(context) {
 
     fun refreshConfiguration() {
         readUsableSize()
-        params.title = context.applicationContext.getString(R.string.overlay_title)
+        // Measure three digits once per configuration so the diameter scales linearly with every gesture.
+        val basePaint = Paint(paint).apply { textSize = baseTextSize }
+        baseDiameter = basePaint.measureText("888") + 32f * resources.displayMetrics.density
+        params.title = labels.getString(R.string.overlay_title)
+        ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_CLICK,
+            labels.getString(R.string.overlay_enlarge), null)
+        ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_LONG_CLICK,
+            labels.getString(R.string.overlay_open_workout), null)
         render()
     }
 
@@ -149,13 +162,10 @@ internal class PulseWindowText(context: Context) : TextView(context) {
     }
 
     private fun sizeToContent() {
-        val scale = placement.scale
-        val maxDiameter = (minOf(usable.width(), usable.height()) - 2 * margin).coerceAtLeast(1)
-        val base = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 30f, resources.displayMetrics) * scale
+        val scale = visibleScale
+        val base = baseTextSize * scale
         setTextSize(TypedValue.COMPLEX_UNIT_PX, base)
-        // Size the dial for three digits so changing readings never moves its center or edges.
-        val threeDigits = ceil(paint.measureText("888")).toInt()
-        val diameter = maxOf(dp(48f), threeDigits + 2 * dp(16f * scale)).coerceAtMost(maxDiameter)
+        val diameter = (baseDiameter * scale).roundToInt().coerceAtLeast(dp(48f)).coerceAtMost(maxDiameter)
         params.width = diameter
         params.height = diameter
 
@@ -167,9 +177,25 @@ internal class PulseWindowText(context: Context) : TextView(context) {
     }
 
     fun resize(scale: Float) {
-        if (placement.scale == scale) return
-        placement = placement.copy(scale = scale)
+        val fitted = scale.coerceAtMost(maxDiameter / baseDiameter).coerceAtLeast(OverlayPlacement.MIN_SCALE)
+        if (placement.scale == fitted) return
+        placement = placement.copy(scale = fitted)
         sizeToContent()
+    }
+
+    override fun performClick(): Boolean {
+        val diameter = params.width
+        val limit = minOf(usable.width() / 2, maxDiameter)
+        if (diameter >= limit) return false
+        super.performClick()
+        val left = usable.left + horizontal.offset(placement.horizontal)
+        val top = usable.top + vertical.offset(placement.vertical)
+        val target = minOf(diameter * 1.1f, limit.toFloat())
+        resize(target / baseDiameter)
+        val growth = (params.width - diameter) / 2f
+        moveOnScreen(left - growth, top - growth)
+        savePlacement()
+        return true
     }
 
     fun moveOnScreen(left: Float, top: Float) {
@@ -184,8 +210,8 @@ internal class PulseWindowText(context: Context) : TextView(context) {
     }
 
     private fun place() {
-        params.x = horizontal.offset(placement.horizontal)
-        params.y = vertical.offset(placement.vertical)
+        params.x = horizontal.offset(placement.horizontal).roundToInt()
+        params.y = vertical.offset(placement.vertical).roundToInt()
         val right = params.x + params.width
         val bottom = params.y + params.height
         if (lastBounds.left == params.x && lastBounds.top == params.y && lastBounds.right == right && lastBounds.bottom == bottom) return
@@ -209,7 +235,6 @@ internal class PulseWindowText(context: Context) : TextView(context) {
         if (gestures.onTouch(event)) performClick()
         return true
     }
-    override fun performClick() = super.performClick()
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -241,7 +266,7 @@ internal class PulseWindowText(context: Context) : TextView(context) {
     }
 
     override fun onDetachedFromWindow() {
-        gestures.finish()
+        gestures.cancel()
         super.onDetachedFromWindow()
     }
 }

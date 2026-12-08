@@ -13,6 +13,7 @@ import arg.adegtiarev.heartratetraining.ui.batteryAlertPhases
 import arg.adegtiarev.heartratetraining.workout.OverlayPhase
 import arg.adegtiarev.heartratetraining.workout.Workout
 import arg.adegtiarev.heartratetraining.workout.WorkoutOverlay
+import arg.adegtiarev.heartratetraining.workout.WorkoutService
 import arg.adegtiarev.heartratetraining.workout.reading
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -62,6 +63,10 @@ internal class WorkoutOverlayWindow(
             }
             sensors.expireStaleSample()
             val view = PulseWindowText(windowContext())
+            view.setOnLongClickListener {
+                context.startActivity(WorkoutService.openWorkoutIntent(context))
+                true
+            }
             view.onWindowFailure = { overlay.failed(ride.id, accessDenied = !Settings.canDrawOverlays(context)) }
             view.setWindowKeepScreenOn(keepScreenOn.value)
             view.showReading(ride.reading(sensors.state.value.sample))

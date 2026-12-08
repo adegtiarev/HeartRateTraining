@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     private val workouts by viewModels<WorkoutViewModel> {
         viewModelFactory { initializer { WorkoutViewModel(app.recorder, app.overlay, SystemClock::elapsedRealtime) } }
     }
-    private var notificationVisit by mutableIntStateOf(0)
+    private var openWorkoutRequest by mutableIntStateOf(0)
     private var explainNotifications by mutableStateOf(false)
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startRecordingService() }
     private val model by viewModels<HomeViewModel> {
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sensors.startVisit()
-        if (savedInstanceState == null && intent.action == WorkoutService.OPEN_WORKOUT) notificationVisit++
+        if (savedInstanceState == null && intent.action == WorkoutService.OPEN_WORKOUT) openWorkoutRequest++
         openPermissionSettings = savedInstanceState?.getBoolean("permissionSettings") == true
         enableEdgeToEdge()
         setContent {
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
                     workouts = workouts, library = app.library, onStartWorkout = ::startWorkout,
                     onShowOverlay = { id -> app.overlay.show(id, Settings.canDrawOverlays(this)) },
                     onOverlaySettings = ::openOverlaySettings,
-                    notificationVisit = notificationVisit,
+                    openWorkoutRequest = openWorkoutRequest,
                     explainNotifications = explainNotifications,
                     legacyLocation = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
                     openPermissionSettings = openPermissionSettings,
@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == WorkoutService.OPEN_WORKOUT) notificationVisit++
+        if (intent.action == WorkoutService.OPEN_WORKOUT) openWorkoutRequest++
     }
 
     override fun onStart() {
